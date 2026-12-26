@@ -14,3 +14,8 @@ Use a Mac with Xcode, Swift 6 and xcrun swift-format. Run commands from the repo
 
 The checks run locally without a paid developer account. Never attach real responses, database
 copies, tokens or household information to issues or pull requests.
+
+## Licence
+
+Contributions are accepted under the [Apache License, Version 2.0](LICENSE).
+Include any required attribution for third-party code.

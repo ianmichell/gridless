@@ -1,0 +1,106 @@
+import Dispatcher
+import Foundation
+import GridLessCore
+import GridLessStorage
+import PluginAPI
+import Testing
+
+private actor Meter: PullPlugin, PollPlugin {
+  static let discriminator = "org.example.meter"
+  private var throttled: Bool
+  private(set) var calls = 0
+  init(throttled: Bool = false) { self.throttled = throttled }
+
+  func poll() throws -> [Observation] {
+    calls += 1
+    if throttled {
+      throttled = false
+      throw ProviderError.http(429, retryAfter: "30")
+    }
+    return [try Observation(flow: .gridImport, startUTC: 1, quantity: .power(watts: 25))]
+  }
+
+  func pull(_ window: Range<Int64>) throws -> [Observation] {
+    calls += 1
+    return [
+      try Observation(
+        flow: .gridImport, startUTC: window.lowerBound,
+        quantity: .energy(wh: 25, seconds: Int64(window.count)), origin: .estimated)
+    ]
+  }
+}
+
+private struct Events: WatchPlugin {
+  static let discriminator = "org.example.events"
+  let opened: AsyncStream<Bool>.Continuation
+  let closed: AsyncStream<Bool>.Continuation
+
+  func watch() -> AsyncThrowingStream<Observation, Error> {
+    AsyncThrowingStream { stream in
+      stream.onTermination = { _ in closed.yield(true) }
+      opened.yield(true)
+    }
+  }
+}
+
+private func withStore(_ test: (Store, Dispatcher) async throws -> Void) async throws {
+  let file = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+  defer { try? FileManager.default.removeItem(at: file) }
+  let store = try Store(at: file)
+  let catalog = try PluginCatalog([Meter.self, Events.self])
+  try await test(store, Dispatcher(catalog: catalog, sink: store))
+}
+
+@Test func throttlingDoesNotBlockAnotherConnectionOrCauseCatchUpBursts() async throws {
+  try await withStore { store, dispatcher in
+    let slow = Meter(throttled: true)
+    let fast = Meter()
+    let a = try await dispatcher.register(slow, id: UUID())
+    let b = try await dispatcher.register(fast, id: UUID())
+    let start = Date(timeIntervalSince1970: 100)
+    for source in [a, b] { try await dispatcher.schedule(source, every: 10, starting: start) }
+    #expect(await dispatcher.runDue(at: start) == [a])
+    #expect(try await store.pendingReadings().map(\.source) == [b])
+    _ = await dispatcher.runDue(at: start.addingTimeInterval(29))
+    #expect(await slow.calls == 1)
+    #expect(await fast.calls == 2)
+    _ = await dispatcher.runDue(at: start.addingTimeInterval(30))
+    #expect(try await Set(store.pendingReadings().map(\.source)) == [a, b])
+    #expect(await slow.calls == 2)
+  }
+}
+
+@Test func cursorResumesAndExplicitReplayIsIdempotent() async throws {
+  try await withStore { store, dispatcher in
+    let meter = Meter()
+    let source = try await dispatcher.register(meter, id: UUID())
+    try await dispatcher.pull(source, window: 0..<60)
+    try await dispatcher.pull(source, window: 0..<120)
+    try await dispatcher.pull(source, window: 0..<120)
+    try await dispatcher.pull(source, window: 0..<60, resume: false)
+    #expect(await meter.calls == 3)
+    #expect(try await store.cursor(for: source) == 120)
+    let rows = try await store.pendingReadings()
+    #expect(rows.map(\.observation.startUTC) == [0, 60])
+    #expect(rows.map(\.observation.origin) == [.estimated, .estimated])
+    await #expect(throws: DispatchFailure.duplicate) {
+      try await dispatcher.register(Meter(), id: source.id)
+    }
+  }
+}
+
+@Test(.timeLimit(.minutes(1))) func cancellingWatchClosesTransport() async throws {
+  try await withStore { _, dispatcher in
+    let opened = AsyncStream<Bool>.makeStream()
+    let closed = AsyncStream<Bool>.makeStream()
+    let plugin = Events(opened: opened.continuation, closed: closed.continuation)
+    let source = try await dispatcher.register(plugin, id: UUID())
+    let task = Task { try await dispatcher.watch(source) }
+    var ready = opened.stream.makeAsyncIterator()
+    #expect(await ready.next() == true)
+    task.cancel()
+    await #expect(throws: CancellationError.self) { try await task.value }
+    var terminated = closed.stream.makeAsyncIterator()
+    #expect(await terminated.next() == true)
+  }
+}

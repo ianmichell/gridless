@@ -1,59 +1,25 @@
 import Foundation
+import GridLessCore
+import GridLessHTTP
+import PluginAPI
 
-public enum ProviderError: Error, Equatable {
-  case invalidInput, transport
-  case http(Int, retryAfter: String?)
-  case invalidPage
-}
+/// Read-only UK electricity import for one meter.
+public struct Octopus: PullPlugin {
+  public static let discriminator = "octopus"
+  private let mpan: String
+  private let serial: String
+  private let apiKey: @Sendable () async throws -> String
+  private let fetch: HTTPClient.Fetch
 
-private final class NoRedirect: NSObject, URLSessionTaskDelegate {
-  func urlSession(
-    _ session: URLSession, task: URLSessionTask,
-    willPerformHTTPRedirection response: HTTPURLResponse, newRequest request: URLRequest,
-    completionHandler: @escaping @Sendable (URLRequest?) -> Void
+  public init(
+    mpan: String, serial: String, apiKey: @escaping @Sendable () async throws -> String,
+    fetch: @escaping HTTPClient.Fetch = HTTPClient().fetch
   ) {
-    completionHandler(nil)
+    self.mpan = mpan
+    self.serial = serial
+    self.apiKey = apiKey
+    self.fetch = fetch
   }
-}
-
-public struct Providers: Sendable {
-  typealias Fetch = @Sendable (URLRequest) async throws -> Data
-  let fetch: Fetch
-  init(fetch: @escaping Fetch) { self.fetch = fetch }
-
-  public init() {
-    let config = URLSessionConfiguration.ephemeral
-    config.urlCache = nil
-    config.urlCredentialStorage = nil
-    config.httpShouldSetCookies = false
-    let session = URLSession(configuration: config)
-    fetch = { request in
-      let result: (Data, URLResponse)
-      do { result = try await session.data(for: request, delegate: NoRedirect()) } catch {
-        try Task.checkCancellation()
-        throw ProviderError.transport
-      }
-      guard let http = result.1 as? HTTPURLResponse else { throw ProviderError.transport }
-      guard http.statusCode == 200 else {
-        throw ProviderError.http(
-          http.statusCode, retryAfter: http.value(forHTTPHeaderField: "Retry-After"))
-      }
-      return result.0
-    }
-  }
-
-  public func teslaSiteStatus(site: UInt64, token: String) async throws -> Data {
-    guard site > 0, !token.isEmpty, !token.contains(where: { $0.isWhitespace }) else {
-      throw ProviderError.invalidInput
-    }
-    var request = URLRequest(
-      url: URL(
-        string: "https://fleet-api.prd.eu.vn.cloud.tesla.com/api/1/energy_sites/\(site)/live_status"
-      )!)
-    request.setValue("Bearer " + token, forHTTPHeaderField: "Authorization")
-    return try await fetch(request)
-  }
-
   private struct Page: Decodable {
     let next: String?
     let results: [Sample]
@@ -69,10 +35,9 @@ public struct Providers: Sendable {
     }
   }
 
-  public func imports(
-    mpan: String, serial: String, apiKey: String, source: UUID,
-    window: Range<Int64>
-  ) async throws -> [Reading] {
+  /// Fetch up to 31 days of half-hour totals, converting kWh to Wh.
+  public func pull(_ window: Range<Int64>) async throws -> [Observation] {
+    let apiKey = try await apiKey()
     guard mpan.count == 13, mpan.allSatisfy({ $0.isASCII && $0.isNumber }),
       !serial.isEmpty,
       serial.allSatisfy({ $0.isASCII && ($0.isLetter || $0.isNumber || $0 == "-") }),
@@ -85,13 +50,14 @@ public struct Providers: Sendable {
     func stamp(_ time: Int64) -> String {
       Date(timeIntervalSince1970: Double(time)).ISO8601Format()
     }
-    var url = URL(string: "https://\(host)\(path)")!.appending(queryItems: [
+    guard let base = URL(string: "https://\(host)\(path)") else { throw ProviderError.invalidInput }
+    var url = base.appending(queryItems: [
       .init(name: "period_from", value: stamp(window.lowerBound)),
       .init(name: "period_to", value: stamp(window.upperBound)),
       .init(name: "order_by", value: "period"), .init(name: "page_size", value: "100"),
     ])
     let formatter = ISO8601DateFormatter()
-    var readings = [Reading]()
+    var readings = [Observation]()
     var seen = Set<URL>()
     while seen.count < 32 && seen.insert(url).inserted {
       var request = URLRequest(url: url)
@@ -107,9 +73,9 @@ public struct Providers: Sendable {
         else { throw ProviderError.invalidPage }
         if window.contains(epoch) {
           readings.append(
-            try Reading(
-              provider: .octopus, source: source, flow: .gridImport,
-              startUTC: epoch, quantity: .energy(wh: item.consumption * 1000, seconds: 1800)))
+            try Observation(
+              flow: .gridImport,
+              startUTC: epoch, quantity: .energy(kilowattHours: item.consumption, seconds: 1800)))
         }
       }
       guard let next = page.next else { return readings }

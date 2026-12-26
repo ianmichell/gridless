@@ -1,10 +1,9 @@
 # GridLess architecture
 
-For module boundaries and scheduling, follow the [plugin design](plugins.md). The package layout below describes the initial prototype.
+See the [module graph and plugin lifecycle](plugins.md). GridLessCore holds canonical values.
+Only the host catalog knows concrete integrations. SQLite and CloudKit adapters live in separate targets.
 
-Start with one Swift package, a small library and a thin executable. Use separate types and protocols for boundaries that need test doubles. Split targets as dependencies grow.
-
-## Data flow
+## Target data flow
 
 1. The CLI validates user input and obtains credentials from Keychain. Offline queries require no credentials.
 2. A provider adapter uses Foundation and URLSession to fetch readings. Start with the [Octopus consumption endpoint](https://docs.oegb-kraken.energy/rest/guides/endpoints/). Use UTC bounds, follow pagination only on trusted origins and reject redirects that could disclose credentials.

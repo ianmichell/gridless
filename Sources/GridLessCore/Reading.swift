@@ -1,84 +1,62 @@
-import CloudKit
 import Foundation
 
-public enum Provider: String, Sendable { case octopus, tesla }
-public enum Flow: String, Sendable {
-  case gridImport, gridExport, batteryCharge, batteryDischarge, homeLoad, evCharge, solar
-}
+/// Invalid canonical values are rejected before persistence.
+public enum DataError: Error { case invalidReading, invalidTariff, invalidSource }
 
-public enum Quantity: Equatable, Sendable {
-  case energy(wh: Double, seconds: Int64)
-  case power(watts: Double)
+/// A connection alias and opaque namespace. Never use a physical meter number here.
+public struct Source: Hashable, Sendable {
+  public let discriminator: String
+  public let id: UUID
 
-  var components: (unit: String, value: Double, duration: Int64) {
-    switch self {
-    case .energy(let wh, let seconds): ("Wh", wh, seconds)
-    case .power(let watts): ("W", watts, 0)
-    }
+  /// Accepts stable lowercase ASCII names, including legacy unqualified names.
+  public init(_ discriminator: String, id: UUID) throws {
+    guard (1...64).contains(discriminator.utf8.count),
+      discriminator.allSatisfy({
+        $0.isASCII && ($0.isLowercase || $0.isNumber || ".-".contains($0))
+      })
+    else { throw DataError.invalidSource }
+    self.discriminator = discriminator
+    self.id = id
   }
 }
 
-public enum DataError: Error { case invalidReading, unsupportedSchema, invalidTariff }
+/// How an observation was produced, independent of its unit.
+public enum Origin: String, Sendable { case measured, estimated, derived, forecast }
 
-public struct TariffPeriod: Sendable {
-  public let code: String
-  public let start: Date
-  public let end: Date?
-  public let pencePerKWh: Decimal
-
-  public init(code: String, start: Date, end: Date?, pencePerKWh: Decimal) throws {
-    guard !code.isEmpty, end.map({ $0 > start }) ?? true, !pencePerKWh.isNaN else {
-      throw DataError.invalidTariff
-    }
-    self.code = code
-    self.start = start
-    self.end = end
-    self.pencePerKWh = pencePerKWh
-  }
-
-  public func contains(_ date: Date) -> Bool {
-    date >= start && (end.map { date < $0 } ?? true)
-  }
-}
-
-public struct Reading: Equatable, Sendable {
-  public let provider: Provider
-  // Stable alias assigned once per physical source. Never a meter serial or account ID.
-  public let source: UUID
+/// A plugin supplies observations without assigning its own provenance.
+public struct Observation: Equatable, Sendable {
   public let flow: Flow
   public let startUTC: Int64
   public let quantity: Quantity
+  public let origin: Origin
 
-  public init(provider: Provider, source: UUID, flow: Flow, startUTC: Int64, quantity: Quantity)
-    throws
-  {
+  /// Validates a directional magnitude and UTC Unix timestamp in whole seconds.
+  public init(flow: Flow, startUTC: Int64, quantity: Quantity, origin: Origin = .measured) throws {
     let fields = quantity.components
     guard fields.value.isFinite, fields.value >= 0,
       fields.unit == "W" || fields.duration > 0,
       !startUTC.addingReportingOverflow(fields.duration).overflow
-    else {
-      throw DataError.invalidReading
-    }
-    self.provider = provider
-    self.source = source
+    else { throw DataError.invalidReading }
     self.flow = flow
     self.startUTC = startUTC
     self.quantity = quantity
+    self.origin = origin
+  }
+}
+
+/// A source-attributed observation. Each connection represents one measurement boundary.
+public struct Reading: Equatable, Sendable {
+  public let source: Source
+  public let observation: Observation
+  public init(source: Source, observation: Observation) {
+    self.source = source
+    self.observation = observation
   }
 
+  /// Preserves the v1 key across corrections and upgrades.
   public var id: String {
-    "v1-\(provider.rawValue)-\(source)-\(flow.rawValue)-\(quantity.components.unit)-\(startUTC)"
-  }
-
-  public func record(in zone: CKRecordZone.ID) -> CKRecord {
-    let record = CKRecord(recordType: "Reading", recordID: .init(recordName: id, zoneID: zone))
-    record["provider"] = provider.rawValue
-    record["source"] = source.uuidString
-    record["flow"] = flow.rawValue
-    record["startUTC"] = startUTC
-    record["unit"] = quantity.components.unit
-    record["amount"] = quantity.components.value
-    record["seconds"] = quantity.components.duration
-    return record
+    let sample = observation
+    return
+      "v1-\(source.discriminator)-\(source.id)-\(sample.flow.rawValue)-\(sample.quantity.components.unit)-\(sample.startUTC)"
   }
 }

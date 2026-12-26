@@ -1,22 +1,22 @@
 # Provider plugins and the canonical model
 
-This is the target design. The prototype still has a closed Provider enum, a combined HTTP client
-and CloudKit mapping in core. Split those during the foundation review. Start with SwiftPM targets
-registered at build time. Runtime loading of third-party binaries is outside this design.
+GridLess uses SwiftPM targets registered at build time. Use `swift run gridless plugins` to inspect
+the host catalog without starting a network request. A plugin implements one or more protocols
+from PluginAPI. Only the executable imports both concrete plugins.
 
 ## Dependencies
 
 Arrows mean imports. The host is the composition root.
 
 ```text
-Host → Dispatcher → PluginAPI → Domain
+Host → Dispatcher → PluginAPI → GridLessCore
 Host → OctopusPlugin → PluginAPI
 Host → TeslaPlugin   → PluginAPI
-Host → SQLiteStore   → Domain
-Host → CloudKitAdapter → Domain
+Host → GridLessStorage → Dispatcher (Ingestion) + GridLessCore
+CloudKitAdapter → GridLessCore
 ```
 
-Domain imports no GridLess module. PluginAPI defines capabilities and request/result types.
+GridLessCore imports no GridLess module. PluginAPI defines capabilities and request/result types.
 The dispatcher receives registered instances and an ingestion interface from the host. Neither
 the dispatcher nor a plugin imports a concrete peer. Analytics consumes canonical observations.
 A new feed for existing quantities needs a plugin, tests and host registration only.
@@ -72,10 +72,33 @@ interval averages and cumulative counters. Record measured, estimated, derived o
 separately. Missing data is unknown. An average of 2 kW over 30 minutes means 1,000 Wh.
 An instantaneous 2 kW sample alone cannot establish that energy. Preserve flow direction explicitly.
 
-## Acceptance tests for the split
+## Acceptance criteria and remaining work
 
 - Build and test Domain without a provider. Register a synthetic third plugin without editing Domain.
 - Run two sources of one plugin. Verify distinct provenance, replay safety and corrected readings.
 - With a fake clock, throttle one plugin while another progresses. Cancel a watch and verify cleanup.
 - Verify equivalent inputs in W and kW normalise identically and incompatible dimensions fail.
 - Migrate existing provider identities and verify restored readings keep their provenance.
+
+## Adding a feed
+
+1. Add a SwiftPM library target depending on PluginAPI and GridLessCore. GridLessHTTP is optional.
+2. Declare a unique discriminator and adopt PullPlugin, PollPlugin or WatchPlugin. Return
+   validated Observation values. For a new connection, register an instance with its persistent
+   UUID through Dispatcher.register. The host supplies that UUID.
+3. Add the type to the catalog in Sources/gridless/Integrations.swift. Add a dedicated test target with
+   synthetic transport fixtures. Check malformed payloads, cancellation and unit conversions.
+4. Run make check and swift run gridless plugins. See Tests/DispatcherTests for a synthetic feed.
+
+Current scope is one boundary per source, directional instantaneous W and interval Wh. The other
+dimensions above are planned. Existing short names octopus and tesla preserve v1 identities.
+The dispatcher takes explicit ticks for recurring polls, bounded historical windows for pulls
+and a caller-owned task for a watch. Poll retries honour numeric Retry-After values. Poll schedules
+are in memory. Automatic watch reconnection, persistent schedules and gap repair remain future work.
+
+## Secrets
+
+The host injects an asynchronous lookup for one connection. GridLessCredentials stores a
+non-synchronising generic password in macOS Keychain under a service scoped to the discriminator
+and an account scoped to the source UUID. Resolve it for each operation and fail closed.
+Keep secrets out of process arguments, settings, SQLite, CloudKit, exceptions and logs.

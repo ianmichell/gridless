@@ -1,5 +1,5 @@
 import Foundation
-import GridLessCore
+import GridLessStorage
 
 let fm = FileManager.default
 let root = try fm.url(
@@ -8,7 +8,12 @@ let root = try fm.url(
 ).appendingPathComponent("GridLess")
 let db = root.appendingPathComponent("GridLess.sqlite")
 do {
+  let catalog = try Integrations.catalog()
   switch Array(CommandLine.arguments.dropFirst()) {
+  case ["plugins"]:
+    for (name, operations) in catalog.capabilities.sorted(by: { $0.key < $1.key }) {
+      print(name, operations.joined(separator: ", "))
+    }
   case ["init"]:
     try fm.createDirectory(
       at: root, withIntermediateDirectories: true,
@@ -22,7 +27,7 @@ do {
     let file = try Store.backup(from: db, to: drive.appendingPathComponent("GridLess/Backups"))
     print("Snapshot saved to \(file.path). Check Finder for upload status.")
   default:
-    print("Usage: gridless init | backup")
+    print("Usage: gridless init | backup | plugins")
     exit(64)
   }
 } catch {

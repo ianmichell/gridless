@@ -6,7 +6,7 @@ Each milestone should be reviewable independently. Update the status and handoff
 
 - [x] **01 · Repository** — initialise main, document boundaries and agree on a name.
 - [x] **02 · Swift foundation** — create a Swift 6 package. Test energy and power units, interval validation, tariff boundaries and both UK clock changes.
-- [ ] **03 · Local storage** — open SQLite in Application Support. Test migrations on fresh and existing files, rollback, duplicate imports and corrected readings.
+- [x] **03 · Local storage** — open SQLite in Application Support. Test migrations on fresh and existing files, rollback, duplicate imports and corrected readings.
 - [ ] **04 · Octopus REST** — fetch a bounded interval for one configured import meter. Test pagination, offsets, malformed data, authentication failures and throttling with synthetic responses.
 - [ ] **05 · Backfill** — add Keychain setup and a date-range CLI import. Verify restarting an interrupted import leaves exactly one reading per interval.
 - [ ] **06 · Offline query** — show daily and total kWh with observed and expected interval counts. Verify against fixture totals with networking disabled.
@@ -24,11 +24,15 @@ Each milestone should be reviewable independently. Update the status and handoff
 
 ## Handoff
 
-02 complete. 03 and 04 underway. The test suite uses synthetic inputs. SQLite v1 handles reading corrections and migrations from version zero. Tariffs are modelled only. CLI init and backup work with a local database. The daily LaunchAgent is an uninstalled template. No live credentials, upload or remote configured.
+Foundation split complete. GridLessCore has no provider dependency. The host registers Octopus
+pull and Tesla poll types. The dispatcher attributes observations, coordinates historical
+checkpoints, runs due polls and consumes cancellable watches. SQLite v2 preserves v1 identities
+and adds origin and checkpoint storage. Tests cover rollback, migration and a synthetic feed.
+CloudKitAdapter only maps records. Live sync still needs signing, account isolation and conflicts.
 
-Next, review the [canonical domain and plugin design](docs/plugins.md) before continuing 03 and 04. Agree on stream identity and migration rules, then separate Domain, PluginAPI, dispatcher, adapters and host registration. Prove independence with a synthetic plugin. Resume rollback, schema rejection, checkpoint and Keychain work after that review.
+Next up is 04. Add malformed payload, authentication and rate-limit tests, then add Keychain onboarding,
+persistent source UUIDs and a backfill command into the host. Test the Tesla load_power mapping
+against an authorised site before relying on it. Implement credential renewal and check Fleet
+costs before scheduling live polls. No live API or iCloud data is needed for make check.
 
-Private CloudKit sync is deferred until paid Apple Developer enrolment. Reading.record and the pending flag are preparatory only. Add change tokens, revision-safe acknowledgement, conflict handling, remote import and account isolation before enabling sync.
-
-Engineering standards added in AGENTS.md and CONTRIBUTING.md. The provider tests now require a
-distinct second page and check request routing separately. The module split remains planned.
+The GitHub workflow builds on macOS and packages version tags. GridLess uses Apache 2.0.

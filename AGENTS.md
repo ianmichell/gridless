@@ -2,7 +2,7 @@
 
 Read [the roadmap](ROADMAP.md), [coding standards](docs/coding-standards.md) and
 [plugin architecture](docs/plugins.md) before changing code. These rules apply to the whole
-repository. The initial prototype predates the architecture. Do not copy its coupling.
+repository. Keep the package dependency boundaries intact.
 
 ## Dependency rules
 
@@ -28,7 +28,7 @@ repository. The initial prototype predates the architecture. Do not copy its cou
   Run `make check` before handoff. Report failures or skipped checks accurately.
 - Keep integrations read-only. Verify endpoints and costs against official documentation.
   Never wake vehicles or send equipment commands. Use synthetic fixtures and offline tests.
-  Store secrets in Keychain. Never commit or log credentials, household data or account IDs.
+  Use GridLessCredentials for Keychain storage. Inject per-source lookups. Never pass secrets on the command line. Never commit or log credentials, household data or account IDs.
   Keep inference local and deterministic calculations in Swift.
 - Update ROADMAP.md when milestones change. Distinguish implemented behaviour from proposals.
   Review the final diff for scope, privacy and compatibility.

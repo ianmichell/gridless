@@ -1,5 +1,10 @@
+import Dispatcher
 import Foundation
+import GridLessCore
 import SQLite3
+
+/// An incompatible database must never be overwritten.
+public enum StorageError: Error { case unsupportedSchema }
 
 private struct DatabaseError: Error {
   let code: Int32
@@ -62,7 +67,8 @@ private final class Connection {
   }
 }
 
-public actor Store {
+/// Serialises local reading and checkpoint writes.
+public actor Store: Ingestion {
   private let connection: Connection
 
   public init(at url: URL) throws {
@@ -82,43 +88,71 @@ public actor Store {
           """)
         try c.run("CREATE INDEX timeline ON readings(source, flow, unit, startUTC)")
         try c.run("PRAGMA user_version=1")
-      case 1: break
-      default: throw DataError.unsupportedSchema
+        fallthrough
+      case 1:
+        try c.run("ALTER TABLE readings ADD COLUMN origin TEXT NOT NULL DEFAULT 'measured'")
+        try c.run(
+          "CREATE TABLE checkpoints(provider TEXT, source TEXT, throughUTC INTEGER NOT NULL, PRIMARY KEY(provider,source)) STRICT"
+        )
+        try c.run("PRAGMA user_version=2")
+      case 2: break
+      default: throw StorageError.unsupportedSchema
       }
     }
     connection = c
   }
 
-  public func save(_ readings: [Reading]) throws {
+  public func cursor(for source: Source) throws -> Int64? {
+    var through: Int64?
+    try connection.run(
+      "SELECT throughUTC FROM checkpoints WHERE provider=? AND source=?",
+      [source.discriminator, source.id.uuidString]
+    ) { through = sqlite3_column_int64($0, 0) }
+    return through
+  }
+
+  /// Persist corrections and cursor progress atomically.
+  public func commit(_ readings: [Reading], checkpoint: Checkpoint? = nil) throws {
     let c = connection
     try c.transaction {
       for r in readings {
-        let q = r.quantity.components
+        let q = r.observation.quantity.components
         try c.run(
           """
-          INSERT INTO readings(id,provider,source,flow,startUTC,unit,amount,seconds)
-          VALUES(?,?,?,?,?,?,?,?)
-          ON CONFLICT(id) DO UPDATE SET amount=excluded.amount, seconds=excluded.seconds, pending=1
-          WHERE amount<>excluded.amount OR seconds<>excluded.seconds
+          INSERT INTO readings(id,provider,source,flow,startUTC,unit,amount,seconds,origin)
+          VALUES(?,?,?,?,?,?,?,?,?)
+          ON CONFLICT(id) DO UPDATE SET amount=excluded.amount, seconds=excluded.seconds, origin=excluded.origin, pending=1
+          WHERE amount<>excluded.amount OR seconds<>excluded.seconds OR origin<>excluded.origin
           """,
           [
-            r.id, r.provider.rawValue, r.source.uuidString, r.flow.rawValue,
-            String(r.startUTC), q.unit, String(q.value), String(q.duration),
+            r.id, r.source.discriminator, r.source.id.uuidString, r.observation.flow.rawValue,
+            String(r.observation.startUTC), q.unit, String(q.value), String(q.duration),
+            r.observation.origin.rawValue,
+          ])
+      }
+      if let checkpoint {
+        try c.run(
+          """
+          INSERT INTO checkpoints VALUES(?,?,?)
+          ON CONFLICT(provider,source) DO UPDATE SET throughUTC=max(throughUTC,excluded.throughUTC)
+          """,
+          [
+            checkpoint.source.discriminator, checkpoint.source.id.uuidString,
+            String(checkpoint.through),
           ])
       }
     }
   }
-
   public func pendingReadings() throws -> [Reading] {
     var rows = [Reading]()
     try connection.run(
       """
-      SELECT provider,source,flow,startUTC,unit,amount,seconds FROM readings
+      SELECT provider,source,flow,startUTC,unit,amount,seconds,origin FROM readings
       WHERE pending=1 ORDER BY startUTC,id
       """
     ) { s in
       func field(_ i: Int32) -> String { String(cString: sqlite3_column_text(s, i)) }
-      guard let provider = Provider(rawValue: field(0)), let source = UUID(uuidString: field(1)),
+      guard let origin = Origin(rawValue: field(7)), let source = UUID(uuidString: field(1)),
         let flow = Flow(rawValue: field(2))
       else { throw DataError.invalidReading }
       let value = sqlite3_column_double(s, 5)
@@ -128,8 +162,10 @@ public actor Store {
         : .energy(wh: value, seconds: sqlite3_column_int64(s, 6))
       rows.append(
         try Reading(
-          provider: provider, source: source, flow: flow,
-          startUTC: sqlite3_column_int64(s, 3), quantity: quantity))
+          source: Source(field(0), id: source),
+          observation: Observation(
+            flow: flow,
+            startUTC: sqlite3_column_int64(s, 3), quantity: quantity, origin: origin)))
     }
     return rows
   }
@@ -137,7 +173,7 @@ public actor Store {
   // VACUUM INTO includes committed WAL pages. Publish only after checking the snapshot.
   public static func backup(from source: URL, to directory: URL) throws -> URL {
     let c = try Connection(source, create: false)
-    guard try c.version() == 1 else { throw DataError.unsupportedSchema }
+    guard try (1...2).contains(c.version()) else { throw StorageError.unsupportedSchema }
     try c.run("SELECT id FROM readings LIMIT 1")
     let fm = FileManager.default
     let staging = source.deletingLastPathComponent().appendingPathComponent(UUID().uuidString)

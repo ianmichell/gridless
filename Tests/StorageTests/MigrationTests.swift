@@ -1,0 +1,68 @@
+import Dispatcher
+import Foundation
+import GridLessCore
+import GridLessStorage
+import SQLite3
+import Testing
+
+private func execute(_ sql: String, at file: URL) throws {
+  var handle: OpaquePointer?
+  defer { sqlite3_close(handle) }
+  try #require(sqlite3_open(file.path, &handle) == SQLITE_OK)
+  try #require(sqlite3_exec(handle, sql, nil, nil, nil) == SQLITE_OK)
+}
+
+@Test func upgradingPreservesLegacyIdentityAndPendingFlags() async throws {
+  let file = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+  defer { try? FileManager.default.removeItem(at: file) }
+  let id = UUID()
+  let key = "v1-octopus-\(id)-gridImport-Wh-0"
+  try execute(
+    """
+    CREATE TABLE readings(
+      id TEXT PRIMARY KEY, provider TEXT NOT NULL, source TEXT NOT NULL, flow TEXT NOT NULL,
+      startUTC INTEGER NOT NULL, unit TEXT NOT NULL, amount REAL NOT NULL, seconds INTEGER NOT NULL,
+      pending INTEGER NOT NULL DEFAULT 1
+    ) STRICT;
+    INSERT INTO readings VALUES('\(key)','octopus','\(id)','gridImport',0,'Wh',10,1800,1);
+    INSERT INTO readings VALUES('hidden','octopus','\(id)','gridImport',1800,'Wh',25,1800,0);
+    PRAGMA user_version=1;
+    """, at: file)
+  let store = try Store(at: file)
+  let rows = try await store.pendingReadings()
+  #expect(rows.map(\.id) == [key])
+  let first = try #require(rows.first)
+  #expect(first.observation.origin == .measured)
+  let corrected = try Observation(
+    flow: .gridImport, startUTC: 0, quantity: .energy(wh: 20, seconds: 1800))
+  try await store.commit([Reading(source: first.source, observation: corrected)])
+  #expect(try await store.pendingReadings().map(\.observation) == [corrected])
+}
+
+@Test func failedCursorWriteRollsBackBatchAfterReopen() async throws {
+  let file = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+  defer { try? FileManager.default.removeItem(at: file) }
+  let store = try Store(at: file)
+  let source = try Source("org.example", id: UUID())
+  let sample = try Observation(flow: .solar, startUTC: 0, quantity: .power(watts: 100))
+  try execute(
+    """
+    CREATE TRIGGER fail BEFORE INSERT ON checkpoints
+    BEGIN SELECT RAISE(ABORT, 'synthetic failure'); END;
+    """, at: file)
+  await #expect(throws: (any Error).self) {
+    try await store.commit(
+      [Reading(source: source, observation: sample)],
+      checkpoint: Checkpoint(source: source, through: 1))
+  }
+  let reopened = try Store(at: file)
+  #expect(try await reopened.pendingReadings().isEmpty)
+  #expect(try await reopened.cursor(for: source) == nil)
+}
+
+@Test func rejectsFutureSchemas() throws {
+  let file = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+  defer { try? FileManager.default.removeItem(at: file) }
+  try execute("PRAGMA user_version=999;", at: file)
+  #expect(throws: StorageError.unsupportedSchema) { try Store(at: file) }
+}

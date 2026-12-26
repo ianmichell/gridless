@@ -6,7 +6,7 @@ GridLess is a local-first home energy project for Apple Silicon Macs, written in
 
 ## Status
 
-Swift 6 package for macOS 14+. The CLI can initialise the local database and create snapshots. Provider clients are library-only. See the [roadmap](ROADMAP.md).
+Swift 6 package for macOS 14+. Run `swift run gridless plugins` to list integrations offline. The CLI supports database setup and backups. Collection is currently library-only. See the [roadmap](ROADMAP.md).
 
 ## First release
 
@@ -58,3 +58,16 @@ Stop GridLess and disable scheduled backups. Download the desired snapshot in Fi
 
 Start with [CONTRIBUTING.md](CONTRIBUTING.md), the [Swift coding standards](docs/coding-standards.md)
 and the [provider plugin design](docs/plugins.md). Run `make check` before submitting a change.
+
+## Builds
+
+[GitHub Actions](https://github.com/ianmichell/gridless/actions/workflows/swift.yml) runs the
+quality checks, builds the release CLI and checks plugin discovery on macOS. Pushing a version
+tag beginning with `v` also creates a downloadable workflow artifact for 14 days. It contains
+a command-line build for the runner architecture, the licence and SHA-256 checksum. Run
+`shasum -a 256 -c SHA256SUMS` in the extracted artifact directory. These builds have no
+Developer ID signature or notarisation.
+
+## Licence
+
+GridLess is licensed under the [Apache License, Version 2.0](LICENSE).
