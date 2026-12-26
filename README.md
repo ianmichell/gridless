@@ -53,3 +53,8 @@ Check for a second snapshot in Finder. Inspect `launchctl print "gui/$(id -u)/lo
 ### Restore
 
 Stop GridLess and disable scheduled backups. Download the desired snapshot in Finder. Move the existing database and any matching -wal and -shm files together to a separate recovery folder. Copy the snapshot into the local GridLess folder as GridLess.sqlite. Run gridless init to check schema compatibility. Keep the recovery folder until you have verified the restored data.
+
+## Contributing
+
+Start with [CONTRIBUTING.md](CONTRIBUTING.md), the [Swift coding standards](docs/coding-standards.md)
+and the [provider plugin design](docs/plugins.md). Run `make check` before submitting a change.

@@ -1,5 +1,7 @@
 # GridLess architecture
 
+For module boundaries and scheduling, follow the [plugin design](plugins.md). The package layout below describes the initial prototype.
+
 Start with one Swift package, a small library and a thin executable. Use separate types and protocols for boundaries that need test doubles. Split targets as dependencies grow.
 
 ## Data flow

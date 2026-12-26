@@ -1,6 +1,6 @@
 import Foundation
 
-public enum ProviderError: Error {
+public enum ProviderError: Error, Equatable {
   case invalidInput, transport
   case http(Int, retryAfter: String?)
   case invalidPage
@@ -58,8 +58,13 @@ public struct Providers: Sendable {
     let next: String?
     let results: [Sample]
     struct Sample: Decodable {
-      let interval_start: String
-      let interval_end: String
+      enum CodingKeys: String, CodingKey {
+        case intervalStart = "interval_start"
+        case intervalEnd = "interval_end"
+        case consumption
+      }
+      let intervalStart: String
+      let intervalEnd: String
       let consumption: Double
     }
   }
@@ -95,8 +100,8 @@ public struct Providers: Sendable {
         forHTTPHeaderField: "Authorization")
       let page = try JSONDecoder().decode(Page.self, from: await fetch(request))
       for item in page.results {
-        guard let start = formatter.date(from: item.interval_start),
-          let end = formatter.date(from: item.interval_end),
+        guard let start = formatter.date(from: item.intervalStart),
+          let end = formatter.date(from: item.intervalEnd),
           end.timeIntervalSince(start) == 1800,
           let epoch = Int64(exactly: start.timeIntervalSince1970), epoch % 1800 == 0
         else { throw ProviderError.invalidPage }

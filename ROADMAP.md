@@ -24,8 +24,11 @@ Each milestone should be reviewable independently. Update the status and handoff
 
 ## Handoff
 
-02 complete. 03 and 04 underway. Swift test passes four synthetic tests. SQLite v1 handles reading corrections and migrations from version zero. Tariffs are modelled only. CLI init and backup work with a local database. The daily LaunchAgent is an uninstalled template. No live credentials, upload or remote configured.
+02 complete. 03 and 04 underway. The test suite uses synthetic inputs. SQLite v1 handles reading corrections and migrations from version zero. Tariffs are modelled only. CLI init and backup work with a local database. The daily LaunchAgent is an uninstalled template. No live credentials, upload or remote configured.
 
-Next, test rollback and future schema rejection, persist source aliases and checkpoints, and wire Octopus to Keychain and the CLI. Verify live authentication before large imports. Tesla EU site status returns raw data only. Add OAuth, verify payloads and units, and assess Fleet API billing before polling. Avoid vehicle calls.
+Next, review the [canonical domain and plugin design](docs/plugins.md) before continuing 03 and 04. Agree on stream identity and migration rules, then separate Domain, PluginAPI, dispatcher, adapters and host registration. Prove independence with a synthetic plugin. Resume rollback, schema rejection, checkpoint and Keychain work after that review.
 
 Private CloudKit sync is deferred until paid Apple Developer enrolment. Reading.record and the pending flag are preparatory only. Add change tokens, revision-safe acknowledgement, conflict handling, remote import and account isolation before enabling sync.
+
+Engineering standards added in AGENTS.md and CONTRIBUTING.md. The provider tests now require a
+distinct second page and check request routing separately. The module split remains planned.

@@ -1,0 +1,34 @@
+# Working on GridLess
+
+Read [the roadmap](ROADMAP.md), [coding standards](docs/coding-standards.md) and
+[plugin architecture](docs/plugins.md) before changing code. These rules apply to the whole
+repository. The initial prototype predates the architecture. Do not copy its coupling.
+
+## Dependency rules
+
+- Keep the canonical domain independent of plugins, dispatch, HTTP, persistence and CloudKit.
+  It must compile and pass tests with zero plugins installed. Never switch on a vendor in core.
+- Octopus and Tesla are ordinary plugins. Give each its own SwiftPM target and tests.
+  Only the host composition root knows concrete plugins and registers them with the dispatcher.
+- Use an opaque, stable plugin discriminator plus a configured source ID for provenance.
+  Keep provider identifiers out of device types, physical quantities and unit definitions.
+- The dispatcher owns schedules, concurrency limits, cancellation, retry timing, recovery and
+  checkpoint coordination. Plugins independently implement supported pull, poll and watch
+  operations. Never call another plugin, schedule a private polling loop or write to storage.
+- Normalise at the plugin boundary. Preserve dimensions, time semantics, provenance and quality.
+  Never sum overlapping reports of the same physical flow. See docs/plugins.md for examples.
+
+## Working agreements
+
+- Keep each change small and reviewable. Confirm significant irreversible decisions first.
+  Preserve existing data through tested migrations. Record design changes in docs.
+- Follow Swift API Design Guidelines, Swift 6 concurrency and the checked-in swift-format defaults.
+  Write DocC comments on public APIs. Explain decisions and physical assumptions.
+- Add behaviour tests with independently derived expectations. Reproduce defects before fixing.
+  Run `make check` before handoff. Report failures or skipped checks accurately.
+- Keep integrations read-only. Verify endpoints and costs against official documentation.
+  Never wake vehicles or send equipment commands. Use synthetic fixtures and offline tests.
+  Store secrets in Keychain. Never commit or log credentials, household data or account IDs.
+  Keep inference local and deterministic calculations in Swift.
+- Update ROADMAP.md when milestones change. Distinguish implemented behaviour from proposals.
+  Review the final diff for scope, privacy and compatibility.
