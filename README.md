@@ -6,7 +6,7 @@ GridLess is a local-first home energy project for Apple Silicon Macs, written in
 
 ## Status
 
-Planning stage. The repository contains the project design and [roadmap](ROADMAP.md). There is no runnable application yet.
+Swift 6 package for macOS 14+. The CLI can initialise the local database and create snapshots. Provider clients are library-only. See the [roadmap](ROADMAP.md).
 
 ## First release
 
@@ -19,3 +19,37 @@ Start with the [architecture](docs/architecture.md) and the handoff in the roadm
 ## Privacy
 
 Keep credentials in macOS Keychain and household records outside the checkout. Use synthetic test data only. Review staged files before publishing, including fixture contents. Integrations are read-only. No external AI service is required.
+
+## Local setup and backup
+
+Run from the checkout with Xcode and iCloud Drive enabled.
+
+```sh
+swift test
+swift run gridless init
+swift run gridless backup
+```
+
+The live file stays in ~/Library/Application Support/GridLess/GridLess.sqlite. Backup uses SQLite VACUUM INTO and checks integrity before placing a new standalone copy in iCloud Drive/GridLess/Backups. Finder shows upload status. Copies contain household data in ordinary SQLite format. No automatic pruning is enabled, so review storage periodically. A snapshot does not include Keychain items.
+
+### Optional daily backup
+
+After verifying a manual backup, install the release binary and schedule at 03:15 local time. Run once as your login user.
+
+```sh
+swift build -c release
+base="$HOME/Library/Application Support/GridLess"
+agent="$HOME/Library/LaunchAgents/local.gridless.backup.plist"
+mkdir -p "$HOME/Library/LaunchAgents"
+install -m 700 .build/release/gridless "$base/gridless"
+cp Operations/local.gridless.backup.plist "$agent"
+plutil -replace ProgramArguments.0 -string "$base/gridless" "$agent"
+launchctl bootstrap "gui/$(id -u)" "$agent"
+launchctl kickstart "gui/$(id -u)/local.gridless.backup"
+```
+
+Check for a second snapshot in Finder. Inspect `launchctl print "gui/$(id -u)/local.gridless.backup"` for exit status. Background iCloud access can differ from Terminal permissions. To disable, run `launchctl bootout "gui/$(id -u)" "$agent"` in the same shell and move the installed plist out of LaunchAgents.
+
+### Restore
+
+Stop GridLess and disable scheduled backups. Download the desired snapshot in Finder. Move the existing database and any matching -wal and -shm files together to a separate recovery folder. Copy the snapshot into the local GridLess folder as GridLess.sqlite. Run gridless init to check schema compatibility. Keep the recovery folder until you have verified the restored data.

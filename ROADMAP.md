@@ -5,7 +5,7 @@ Each milestone should be reviewable independently. Update the status and handoff
 ## First release · Electricity import history
 
 - [x] **01 · Repository** — initialise main, document boundaries and agree on a name.
-- [ ] **02 · Swift foundation** — create a Swift 6 package. Test energy and power units, interval validation, tariff boundaries and both UK clock changes.
+- [x] **02 · Swift foundation** — create a Swift 6 package. Test energy and power units, interval validation, tariff boundaries and both UK clock changes.
 - [ ] **03 · Local storage** — open SQLite in Application Support. Test migrations on fresh and existing files, rollback, duplicate imports and corrected readings.
 - [ ] **04 · Octopus REST** — fetch a bounded interval for one configured import meter. Test pagination, offsets, malformed data, authentication failures and throttling with synthetic responses.
 - [ ] **05 · Backfill** — add Keychain setup and a date-range CLI import. Verify restarting an interrupted import leaves exactly one reading per interval.
@@ -24,4 +24,8 @@ Each milestone should be reviewable independently. Update the status and handoff
 
 ## Handoff
 
-Milestone 01 complete. The agreed name is GridLess and the suggested GitHub slug is gridless. No remote or licence has been selected. Next up is 02. Create a GridLess package with a GridLessCore library, gridless executable and Swift Testing suite. Preserve the existing README and ignore rules. Run swift test and record the outcome here before moving to storage.
+02 complete. 03 and 04 underway. Swift test passes four synthetic tests. SQLite v1 handles reading corrections and migrations from version zero. Tariffs are modelled only. CLI init and backup work with a local database. The daily LaunchAgent is an uninstalled template. No live credentials, upload or remote configured.
+
+Next, test rollback and future schema rejection, persist source aliases and checkpoints, and wire Octopus to Keychain and the CLI. Verify live authentication before large imports. Tesla EU site status returns raw data only. Add OAuth, verify payloads and units, and assess Fleet API billing before polling. Avoid vehicle calls.
+
+Private CloudKit sync is deferred until paid Apple Developer enrolment. Reading.record and the pending flag are preparatory only. Add change tokens, revision-safe acknowledgement, conflict handling, remote import and account isolation before enabling sync.

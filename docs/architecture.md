@@ -26,3 +26,11 @@ Keep the database under ~/Library/Application Support/GridLess/. Store only norm
 ## Testing
 
 Inject the clock, transport and store where needed. Use synthetic fixtures and disposable databases. Run swift test without credentials or live services. Keep any live smoke test separate and opt-in.
+
+## Integration decisions
+
+Use direct Swift clients. [Home Assistant Tesla Fleet](https://www.home-assistant.io/integrations/tesla_fleet/) and the [community UK Octopus adapter](https://github.com/BottlecapDave/HomeAssistant-OctopusEnergy) are alternatives for an existing Home Assistant installation. They introduce a separate runtime and still depend on upstream access.
+
+Check [Octopus authentication](https://docs.oegb-kraken.energy/rest/guides/api-basics/), [Tesla energy endpoints](https://developer.tesla.com/docs/fleet-api/endpoints/energy) and [billing](https://developer.tesla.com/docs/fleet-api/billing-and-limits) before live tests.
+
+Use indexed chronological SQLite queries to produce training windows. Keep feature generation in Swift and benchmark analytical scans before adding a second engine. Keep iCloud Drive snapshots independent from eventual [private CloudKit sync](https://developer.apple.com/documentation/cloudkit/cksyncengine-4b4w9).
