@@ -6,6 +6,7 @@ import PluginAPI
 import Testing
 
 private actor Meter: PullPlugin, PollPlugin {
+  let deviceID = UUID()
   static let discriminator = "org.example.meter"
   private var throttled: Bool
   private(set) var calls = 0
@@ -17,14 +18,19 @@ private actor Meter: PullPlugin, PollPlugin {
       throttled = false
       throw ProviderError.http(429, retryAfter: "30")
     }
-    return [try Observation(flow: .gridImport, startUTC: 1, quantity: .power(watts: 25))]
+    return [
+      try Observation(
+        point: MeasurementPoint(device: Device(id: deviceID, category: "meter"), channel: "grid"),
+        direction: .inbound, startUTC: 1, quantity: .power(watts: 25))
+    ]
   }
 
   func pull(_ window: Range<Int64>) throws -> [Observation] {
     calls += 1
     return [
       try Observation(
-        flow: .gridImport, startUTC: window.lowerBound,
+        point: MeasurementPoint(device: Device(id: deviceID, category: "meter"), channel: "grid"),
+        direction: .inbound, startUTC: window.lowerBound,
         quantity: .energy(wh: 25, seconds: Int64(window.count)), origin: .estimated)
     ]
   }

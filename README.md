@@ -6,7 +6,34 @@ GridLess is a local-first home energy project for Apple Silicon Macs, written in
 
 ## Status
 
-Swift 6 package for macOS 14+. Run `swift run gridless plugins` to list integrations offline. The CLI supports database setup and backups. Collection is currently library-only. See the [roadmap](ROADMAP.md).
+Swift 6 package for macOS 14+. Run `swift run gridless plugins` to list integrations offline. The CLI supports database setup and backups. The Octopus sample is opt-in and limited to one UTC day. See the [roadmap](ROADMAP.md).
+
+## First live test
+
+From this checkout, build once and keep using the same executable for Keychain access.
+
+```sh
+swift build -c release
+.build/release/gridless setup octopus
+.build/release/gridless sample octopus
+.build/release/gridless summary
+```
+
+Setup prompts in Terminal for the 13-digit **import** MPAN, meter serial and API key.
+All input is hidden. The key goes into the login Keychain. The MPAN, serial, random source
+alias and sample date stay in ~/Library/Application Support/GridLess/Octopus.plist.
+Setup makes no HTTP calls. Repeating it for the same meter replaces the key.
+
+Only `sample octopus` contacts the provider. It asks once for the UTC calendar day three
+dates before setup. The limit is 48 half-hours and one page. A UK summer day starts at a
+different UTC time, so this is a test window rather than a local billing day.
+A successful response, including an incomplete or empty day, is cached. Repeating the command
+then uses local data. The summary reports observed kWh and coverage. It never queries Tesla.
+
+A failed attempt has a 15-minute local cooldown. There is no automatic retry. If the provider
+reports a rate limit, respect its longer waiting period before attempting another request.
+No ongoing collection or date-range import is enabled.
+
 
 ## First release
 

@@ -27,7 +27,8 @@ let package = Package(
       ]),
     .testTarget(name: "GridLessCoreTests", dependencies: ["GridLessCore"]),
     .testTarget(
-      name: "OctopusPluginTests", dependencies: ["OctopusPlugin", "PluginAPI", "GridLessCore"]),
+      name: "OctopusPluginTests",
+      dependencies: ["OctopusPlugin", "PluginAPI", "GridLessCore", "Dispatcher", "GridLessStorage"]),
     .testTarget(
       name: "TeslaPluginTests", dependencies: ["TeslaPlugin", "PluginAPI", "GridLessCore"]),
     .testTarget(

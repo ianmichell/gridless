@@ -81,7 +81,7 @@ public actor Dispatcher {
     guard
       batch.allSatisfy({
         $0.startUTC >= start && $0.startUTC < window.upperBound
-          && $0.startUTC + $0.quantity.components.duration <= window.upperBound
+          && $0.startUTC + $0.quantity.seconds <= window.upperBound
       })
     else { throw DispatchFailure.outsideWindow }
     try await ingest(batch, from: source, through: resume ? window.upperBound : nil)

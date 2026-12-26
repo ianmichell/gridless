@@ -12,13 +12,13 @@ Only the host catalog knows concrete integrations. SQLite and CloudKit adapters 
 
 ## Storage choice
 
-Use the system SQLite library initially. A single half-hourly channel produces about 17,520 rows in a normal year. Indexed range queries, small transactional writes and conflict updates suit this workload. DuckDB is attractive for large analytical scans and Parquet exploration. Revisit it if measured query costs justify another dependency. Keep SQL inside the store.
+Use the system SQLite library initially. A single half-hourly channel produces about 17,520 rows in a normal year. Indexed range queries, small transactional writes and append-only events suit this workload. DuckDB is attractive for large analytical scans and Parquet exploration. Revisit it if measured query costs justify another dependency. Keep SQL inside the store.
 
-Keep the database under ~/Library/Application Support/GridLess/. Store only normalised readings initially. If replay becomes useful, retain allowlisted response fields locally with a retention limit. Never log credentials, meter identifiers, authenticated URLs or raw payloads.
+Keep the database under ~/Library/Application Support/GridLess/. Store canonical [events](events.md) and operational cursors. Exclude raw provider responses. Never log credentials, meter identifiers, authenticated URLs or raw payloads.
 
 ## Measurement rules
 
-- Identify a stream by source, meter and physical flow. Upsert intervals by stream and UTC start, validating duration. Record instantaneous power in watts separately from interval energy in watt-hours. Preserve provider precision.
+- Identify a stream by source, meter and physical flow. Append linked corrections by stream and UTC start, validating duration. Record instantaneous power in watts separately from interval energy in watt-hours. Preserve provider precision.
 - Use half-open intervals. Convert Europe/London day boundaries to UTC independently. Expect 46, 48 or 50 half-hours. Missing readings remain unknown.
 - Model effective tariff periods with currency, unit rates and standing charges separately. Preserve rate provenance and dispatch overrides. A fixed overnight window alone cannot establish actual smart charging savings.
 - Keep grid imports, exports, battery flows, household loads and EV charging separate. A charger and a vehicle may describe the same energy. Track device installation and removal dates.

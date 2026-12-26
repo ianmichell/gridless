@@ -15,14 +15,18 @@ enum Integrations {
     async throws -> Source
   {
     let keychain = Keychain(source: try Source(Octopus.discriminator, id: id))
-    let plugin = Octopus(mpan: mpan, serial: serial, apiKey: { try await keychain.read() })
+    let plugin = try Octopus(
+      point: MeasurementPoint(device: Device(id: id, category: "meter"), channel: "grid"),
+      mpan: mpan, serial: serial, apiKey: { try await keychain.read() })
     return try await dispatcher.register(plugin, id: id)
   }
 
   static func connectSite(id: UUID, site: UInt64, to dispatcher: Dispatcher) async throws -> Source
   {
     let keychain = Keychain(source: try Source(Tesla.discriminator, id: id))
-    let plugin = Tesla(site: site, token: { try await keychain.read() })
+    let plugin = try Tesla(
+      point: MeasurementPoint(device: Device(id: id, category: "distribution"), channel: "load"),
+      site: site, token: { try await keychain.read() })
     return try await dispatcher.register(plugin, id: id)
   }
 }

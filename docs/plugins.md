@@ -31,7 +31,7 @@ The host assigns each configured connection a persistent source UUID. Two instal
 the same plugin. The dispatcher attaches the registered discriminator and source UUID to output.
 Each stream has a stable identity for a measurement boundary, quantity, direction and sampling
 semantics. A reading retains provenance, stream, UTC time, quality and any interval duration.
-A replay must upsert the same observation. A correction must preserve its identity.
+Identical imports are no-ops. Corrections append linked events under the same sample identity.
 
 Site, device and source are distinct. A battery, electricity meter, EV charger or heat pump has
 a vendor-independent type. A device can have several sources. Import measured at the grid meter
@@ -90,8 +90,8 @@ An instantaneous 2 kW sample alone cannot establish that energy. Preserve flow d
    synthetic transport fixtures. Check malformed payloads, cancellation and unit conversions.
 4. Run make check and swift run gridless plugins. See Tests/DispatcherTests for a synthetic feed.
 
-Current scope is one boundary per source, directional instantaneous W and interval Wh. The other
-dimensions above are planned. Existing short names octopus and tesla preserve v1 identities.
+Each source can report many device channels. The [event model](events.md) defines supported
+metrics and sampling semantics. Existing short names octopus and tesla preserve provider identity.
 The dispatcher takes explicit ticks for recurring polls, bounded historical windows for pulls
 and a caller-owned task for a watch. Poll retries honour numeric Retry-After values. Poll schedules
 are in memory. Automatic watch reconnection, persistent schedules and gap repair remain future work.

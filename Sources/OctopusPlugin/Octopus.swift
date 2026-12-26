@@ -6,15 +6,20 @@ import PluginAPI
 /// Read-only UK electricity import for one meter.
 public struct Octopus: PullPlugin {
   public static let discriminator = "octopus"
+  private let point: MeasurementPoint
+  private let pageLimit: Int
   private let mpan: String
   private let serial: String
   private let apiKey: @Sendable () async throws -> String
   private let fetch: HTTPClient.Fetch
 
   public init(
-    mpan: String, serial: String, apiKey: @escaping @Sendable () async throws -> String,
+    point: MeasurementPoint, pageLimit: Int = 1, mpan: String, serial: String,
+    apiKey: @escaping @Sendable () async throws -> String,
     fetch: @escaping HTTPClient.Fetch = HTTPClient().fetch
   ) {
+    self.point = point
+    self.pageLimit = min(2, pageLimit)
     self.mpan = mpan
     self.serial = serial
     self.apiKey = apiKey
@@ -35,16 +40,21 @@ public struct Octopus: PullPlugin {
     }
   }
 
-  /// Fetch up to 31 days of half-hour totals, converting kWh to Wh.
+  /// Validate identifiers before reading any credential or constructing a request.
+  public static func validMeter(mpan: String, serial: String) -> Bool {
+    mpan.count == 13 && mpan.allSatisfy({ $0.isASCII && $0.isNumber })
+      && !serial.isEmpty
+      && serial.allSatisfy({ $0.isASCII && ($0.isLetter || $0.isNumber || $0 == "-") })
+  }
+
+  /// Fetch up to one UTC day of half-hour totals, converting kWh to Wh.
   public func pull(_ window: Range<Int64>) async throws -> [Observation] {
-    let apiKey = try await apiKey()
-    guard mpan.count == 13, mpan.allSatisfy({ $0.isASCII && $0.isNumber }),
-      !serial.isEmpty,
-      serial.allSatisfy({ $0.isASCII && ($0.isLetter || $0.isNumber || $0 == "-") }),
-      !apiKey.isEmpty, !window.isEmpty, window.lowerBound >= 0,
+    guard Self.validMeter(mpan: mpan, serial: serial), !window.isEmpty, window.lowerBound >= 0,
       window.lowerBound % 1800 == 0, window.upperBound % 1800 == 0,
-      window.count <= 31 * 86400
+      window.count <= 86400
     else { throw ProviderError.invalidInput }
+    let apiKey = try await apiKey()
+    guard !apiKey.isEmpty else { throw ProviderError.invalidInput }
     let path = "/v1/electricity-meter-points/\(mpan)/meters/\(serial)/consumption/"
     let host = "api.oegb-kraken.energy"
     func stamp(_ time: Int64) -> String {
@@ -58,8 +68,9 @@ public struct Octopus: PullPlugin {
     ])
     let formatter = ISO8601DateFormatter()
     var readings = [Observation]()
+    var intervals = Set<Int64>()
     var seen = Set<URL>()
-    while seen.count < 32 && seen.insert(url).inserted {
+    while seen.count < pageLimit && seen.insert(url).inserted {
       var request = URLRequest(url: url)
       request.setValue(
         "Basic " + Data((apiKey + ":").utf8).base64EncodedString(),
@@ -72,9 +83,10 @@ public struct Octopus: PullPlugin {
           let epoch = Int64(exactly: start.timeIntervalSince1970), epoch % 1800 == 0
         else { throw ProviderError.invalidPage }
         if window.contains(epoch) {
+          guard intervals.insert(epoch).inserted else { throw ProviderError.invalidPage }
           readings.append(
             try Observation(
-              flow: .gridImport,
+              point: point, direction: .inbound,
               startUTC: epoch, quantity: .energy(kilowattHours: item.consumption, seconds: 1800)))
         }
       }

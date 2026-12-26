@@ -6,14 +6,16 @@ import PluginAPI
 /// EU energy-site telemetry. This adapter has no vehicle or command endpoints.
 public struct Tesla: PollPlugin {
   public static let discriminator = "tesla"
+  private let point: MeasurementPoint
   private let site: UInt64
   private let token: @Sendable () async throws -> String
   private let fetch: HTTPClient.Fetch
 
   public init(
-    site: UInt64, token: @escaping @Sendable () async throws -> String,
+    point: MeasurementPoint, site: UInt64, token: @escaping @Sendable () async throws -> String,
     fetch: @escaping HTTPClient.Fetch = HTTPClient().fetch
   ) {
+    self.point = point
     self.site = site
     self.token = token
     self.fetch = fetch
@@ -55,7 +57,8 @@ public struct Tesla: PollPlugin {
     else { throw ProviderError.invalidPage }
     return [
       try Observation(
-        flow: .homeLoad, startUTC: Int64(time.timeIntervalSince1970.rounded(.down)),
+        point: point, direction: .inbound,
+        startUTC: Int64(time.timeIntervalSince1970.rounded(.down)),
         quantity: .power(watts: payload.loadPower))
     ]
   }

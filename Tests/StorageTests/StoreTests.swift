@@ -17,7 +17,9 @@ import Testing
   func sample(_ quantity: Quantity) throws -> Reading {
     try Reading(
       source: Source("demo", id: source),
-      observation: Observation(flow: .gridImport, startUTC: 100, quantity: quantity))
+      observation: Observation(
+        point: MeasurementPoint(device: Device(id: source, category: "meter"), channel: "grid"),
+        direction: .inbound, startUTC: 100, quantity: quantity))
   }
   let first = try sample(.energy(wh: 15, seconds: 1800))
   let correction = try sample(.energy(wh: 16.25, seconds: 1800))
@@ -37,7 +39,8 @@ import Testing
   let r = try Reading(
     source: Source("demo", id: UUID()),
     observation: Observation(
-      flow: .batteryCharge,
+      point: MeasurementPoint(device: Device(id: UUID(), category: "battery"), channel: "ac"),
+      direction: .inbound,
       startUTC: 123, quantity: .power(watts: 500)))
   let record = r.record(in: CKRecordZone.ID(zoneName: "Test"))
   #expect(record.recordID.recordName == r.id)

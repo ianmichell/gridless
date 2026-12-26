@@ -30,11 +30,16 @@ private func execute(_ sql: String, at file: URL) throws {
     """, at: file)
   let store = try Store(at: file)
   let rows = try await store.pendingReadings()
-  #expect(rows.map(\.id) == [key])
+  #expect(rows.count == 1)
   let first = try #require(rows.first)
+  #expect(first.source.id == id)
+  #expect(first.source.discriminator == "octopus")
+  #expect(first.observation.point.channel == "grid")
+  #expect(try await store.measurements().count == 2)
   #expect(first.observation.origin == .measured)
   let corrected = try Observation(
-    flow: .gridImport, startUTC: 0, quantity: .energy(wh: 20, seconds: 1800))
+    point: first.observation.point, direction: .inbound, startUTC: 0,
+    quantity: .energy(wh: 20, seconds: 1800))
   try await store.commit([Reading(source: first.source, observation: corrected)])
   #expect(try await store.pendingReadings().map(\.observation) == [corrected])
 }
@@ -44,7 +49,10 @@ private func execute(_ sql: String, at file: URL) throws {
   defer { try? FileManager.default.removeItem(at: file) }
   let store = try Store(at: file)
   let source = try Source("org.example", id: UUID())
-  let sample = try Observation(flow: .solar, startUTC: 0, quantity: .power(watts: 100))
+  let sample = try Observation(
+    point: MeasurementPoint(
+      device: Device(id: UUID(), category: "inverter"), channel: "generation"),
+    direction: .outbound, startUTC: 0, quantity: .power(watts: 100))
   try execute(
     """
     CREATE TRIGGER fail BEFORE INSERT ON checkpoints

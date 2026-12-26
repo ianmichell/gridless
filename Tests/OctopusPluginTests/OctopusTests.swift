@@ -6,7 +6,9 @@ import Testing
 @testable import GridLessCore
 
 @Test func octopusCombinesPagesAndConvertsKilowattHoursToWattHours() async throws {
-  let client = Octopus(
+  let client = try Octopus(
+    point: MeasurementPoint(device: Device(id: UUID(), category: "meter"), channel: "grid"),
+    pageLimit: 2,
     mpan: "0000000000000", serial: "FAKE", apiKey: { "fake" },
     fetch: { request in
       #expect(request.httpMethod == "GET")
@@ -39,7 +41,9 @@ import Testing
 }
 
 @Test func octopusRejectsForeignPaginationBeforeSendingCredentials() async throws {
-  let client = Octopus(
+  let client = try Octopus(
+    point: MeasurementPoint(device: Device(id: UUID(), category: "meter"), channel: "grid"),
+    pageLimit: 2,
     mpan: "0000000000000", serial: "FAKE", apiKey: { "fake" },
     fetch: { request in
       #expect(request.url?.host == "api.oegb-kraken.energy")

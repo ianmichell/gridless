@@ -18,6 +18,16 @@ repository. Keep the package dependency boundaries intact.
 - Normalise at the plugin boundary. Preserve dimensions, time semantics, provenance and quality.
   Never sum overlapping reports of the same physical flow. See docs/plugins.md for examples.
 
+## Event sourcing
+
+- Only append domain facts. Never update, delete or replace history. Link corrections and
+  reversals to the original. Test idempotence, rollback, replay and historical projections.
+- Keep static definitions in Swift or versioned configuration. Persist the meaning and unit
+  with every sample. Replay must work without a plugin, network, current clock or Keychain.
+- Identify measurement points by device and channel. Distinguish cumulative registers, interval
+  totals and instantaneous values. A reading is evidence, never an automatic ledger posting.
+- Keep the opt-in live test to one meter, one UTC day and one page until explicitly expanded.
+
 ## Working agreements
 
 - Keep each change small and reviewable. Confirm significant irreversible decisions first.

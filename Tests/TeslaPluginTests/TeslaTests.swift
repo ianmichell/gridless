@@ -4,7 +4,8 @@ import TeslaPlugin
 import Testing
 
 @Test func teslaReadsOnlyTheRequestedEnergySite() async throws {
-  let client = Tesla(
+  let client = try Tesla(
+    point: MeasurementPoint(device: Device(id: UUID(), category: "distribution"), channel: "load"),
     site: 42, token: { "fake" },
     fetch: { request in
       #expect(request.httpMethod == "GET")
@@ -17,12 +18,13 @@ import Testing
   let rows = try await client.poll()
   #expect(rows.map(\.startUTC) == [60])
   #expect(rows.map(\.quantity) == [.power(watts: 750)])
-  #expect(rows.map(\.flow) == [.homeLoad])
+  #expect(rows.map(\.direction) == [.inbound])
 }
 
 @Test func missingCredentialStopsBeforeNetworkAccess() async throws {
   enum Failure: Error { case locked }
-  let plugin = Tesla(
+  let plugin = try Tesla(
+    point: MeasurementPoint(device: Device(id: UUID(), category: "distribution"), channel: "load"),
     site: 42, token: { throw Failure.locked },
     fetch: { _ in
       Issue.record("The transport must not run without a token")

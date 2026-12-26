@@ -7,11 +7,15 @@ extension Reading {
     let record = CKRecord(recordType: "Reading", recordID: .init(recordName: id, zoneID: zone))
     record["provider"] = source.discriminator
     record["source"] = source.id.uuidString
-    record["flow"] = observation.flow.rawValue
+    record["device"] = observation.point.device.id.uuidString
+    record["channel"] = observation.point.channel
+    record["metric"] = observation.quantity.metric.rawValue
+    record["kind"] = observation.quantity.kind.rawValue
+    record["direction"] = observation.direction?.rawValue
     record["startUTC"] = observation.startUTC
-    record["unit"] = observation.quantity.components.unit
-    record["amount"] = observation.quantity.components.value
-    record["seconds"] = observation.quantity.components.duration
+    record["unit"] = observation.quantity.unit
+    record["amount"] = observation.quantity.value
+    record["seconds"] = observation.quantity.seconds
     record["origin"] = observation.origin.rawValue
     return record
   }
