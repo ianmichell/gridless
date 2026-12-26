@@ -3,10 +3,13 @@ import Dispatcher
 import Foundation
 import GridLessCore
 import GridLessStorage
+import OctopusPlugin
 
 extension OctopusSample {
   /// Only explicit refresh operations use the network.
-  func tariffs(catalog: PluginCatalog, store: Store, operation: String?) async throws {
+  func tariffs(catalog: PluginCatalog, store: Store, operation: String?, band: RateBand = .standard)
+    async throws
+  {
     let source = try source
     let week = try GridWeek(endingOn: dayUTC)
     let now = Int64(Date.now.timeIntervalSince1970)
@@ -38,15 +41,17 @@ extension OctopusSample {
         let prices = try await ManualRequest.run(
           for: source, budget: store, cooldown: Self.minimumInterval
         ) {
-          try await dispatcher.rates(
-            registered, code: agreement.code, window: week.window)
+          try await dispatcher.read(registered, using: Octopus.self) { plugin in
+            try await plugin.rates(code: agreement.code, window: week.window, band: band)
+          }
         }
         guard !prices.isEmpty else {
           print(
-            "No published standard unit prices returned for this week. Cached prices unchanged.")
+            "No published \(band.rawValue) unit prices returned for this week. Cached prices unchanged."
+          )
           return
         }
-        try await store.saveRates(prices, for: source, at: now)
+        try await store.saveBand(prices, band: band, for: source, at: now)
       }
     }
     guard let history = try await store.history(for: source) else {
@@ -60,13 +65,17 @@ extension OctopusSample {
         "\(agreement.start.ISO8601Format()) – \(agreement.end?.ISO8601Format() ?? "open")  \(agreement.code)"
       )
     }
-    let rates = try await store.rates(for: source)
-    guard !rates.isEmpty else { return }
-    print("Published rates including VAT · p/kWh · excludes standing charges and smart overrides")
-    for rate in rates {
+    for band in RateBand.allCases {
+      let rates = try await store.band(band, for: source)
+      guard !rates.isEmpty else { continue }
       print(
-        "\(rate.code)  \(rate.start.ISO8601Format()) – \(rate.end?.ISO8601Format() ?? "open")  \(rate.pencePerKWh)"
+        "Published \(band.rawValue) rates including VAT · p/kWh · excludes standing charges and smart overrides"
       )
+      for rate in rates {
+        print(
+          "\(rate.code)  \(rate.start.ISO8601Format()) – \(rate.end?.ISO8601Format() ?? "open")  \(rate.pencePerKWh)"
+        )
+      }
     }
   }
 }

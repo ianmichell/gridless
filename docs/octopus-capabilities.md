@@ -13,13 +13,13 @@ Prefix each command with `gridless octopus`.
 | What came before the sample? | `backfill --previous` | One selected meter, one data page. Walk back through complete weeks to the first gap. |
 | Which direction and agreements does Octopus report? | `tariffs discover` | Uses a short-lived session. Filters down to the configured MPAN and meter. No customer name, address or account number requested. |
 | Can I use REST instead? | `tariffs account` | Uses a hidden account prompt. Retains the selected direction and agreements only. |
-| What prices were published? | `tariffs rates`, then offline `tariffs` | Standard unit prices for the original sample week. Does not infer dispatch discounts, standing charges, VAT rounding or a bill. |
-| What is the heat pump doing? | `cosy status` | Optional read with a hidden account prompt. Displays last reported mode, activity, zone temperatures and target with individual timestamps. No persistence or polling. |
+| What prices were published? | `tariffs rates`, then offline `tariffs` | Standard or individually selected EV bands for the original sample week. Does not infer dispatch discounts, standing charges, VAT rounding or a bill. |
+| What is the heat pump doing? | `cosy status` | Resolves the account using the configured active import meter. Displays last reported mode, activity, zone temperatures and target with individual timestamps. Caches timestamped reports without zone names. No polling. |
 
-The two GraphQL operations each exchange the Keychain API key for a temporary session via
+GraphQL operations exchange the Keychain API key for a temporary session via
 [obtainKrakenToken](https://docs.oegb-kraken.energy/graphql/reference/mutations/#api-mutations-obtainkrakentoken)
 using the [APIKey input](https://docs.oegb-kraken.energy/graphql/reference/input-objects/#api-io-obtainjsonwebtokeninput).
-Then one fixed query reads data. Authentication is the only mutation. No refresh token is
+Cosy and campaign reads use a property lookup and one data query. Other discovery commands use one query. Authentication is the only mutation. No refresh token is
 requested. No token, raw response or account number is written to the journal.
 GridLess spaces manual reads five seconds apart per source. This local choice does not predict the remaining GraphQL points. Server deadlines take precedence. See
 [query limits and deprecations](https://docs.oegb-kraken.energy/graphql/guides/basics/).

@@ -82,3 +82,61 @@ smart charging adjustments and billing rounding. They cannot establish a final b
 
 See the [Octopus REST examples](https://docs.oegb-kraken.energy/rest/guides/endpoints/)
 for the account, metering and pricing interfaces.
+
+## Physical checks
+
+Build once and use the same release executable for these commands. A rebuilt binary may
+prompt for access to the existing login Keychain item. Only allow a build you trust.
+Run each live command separately, observing the displayed deadline.
+
+```sh
+.build/release/gridless octopus pair-export
+.build/release/gridless octopus sample export
+.build/release/gridless octopus tariffs discover --meter export
+.build/release/gridless octopus cosy status
+.build/release/gridless octopus cosy cached
+```
+
+Pairing requires a single active export point on the same property and physical meter
+as the configured import. A new source UUID and Keychain item keep the directions
+separate. A previously orphaned sample stays excluded. If pairing is ambiguous,
+use manual setup with the supplier's confirmed export details. Check the totals against
+the supplier portal for the pinned UTC day. Compare the heating timestamps and values
+with the app. A stale reading does not establish current operation.
+
+## Bounded history
+
+After checking the first week, use `gridless octopus history 4` to import up to four
+weeks on one meter. Append `--meter export` to select the paired export point.
+The dispatcher waits 30 seconds between weekly pages and stops on an incomplete
+week or error. Rerunning finds the first incomplete week from the ledger.
+Check the meter installation date and any unresolved gap before requesting older data.
+
+## Multi-rate tariffs
+
+Pass one of `day`, `night`, `ev-device-peak` or `ev-device-off-peak` after
+`gridless octopus tariffs rates` for four-rate EV products. Each call reads one
+public page for the pinned week. Use `gridless octopus tariffs` to review stored bands.
+Validity dates describe publication periods. A band alone cannot assign a price
+to a half-hour, identify a qualifying EV charge or establish a final bill.
+
+## Session records
+
+`gridless octopus sessions` lists the local journal projection. With a supplier
+campaign slug it fetches the first 20 campaign events and records reported participation.
+The response does not prove the type of reward, token balance or bill credit.
+Account-specific availability is unverified. Manual entries use a separate namespace.
+
+To record a confirmed window offline, use `gridless octopus record-session ID KIND START END yes|no|unknown [TOKENS|-] [PENCE|-]`.
+Choose a short, non-personal ID. Use UTC ISO 8601 timestamps with seconds and a Z suffix.
+Kinds are powerDown, powerUp, happyHour, freeElectricity and other. Participation refers
+to the particular window. Enter signed token changes and confirmed credit in pence.
+Use a dash for unknown amounts. Reuse the ID with the complete corrected record to
+append a revision. This command never opts in, books slots or controls hardware.
+
+See the [Octoplus terms](https://octopus.energy/Octoplus-terms-and-conditions/).
+Record Power Down participation separately from a subsequent Happy Hour booking.
+For linked participating meters the reduction calculation can include export.
+Happy Hour credits depend on imports during the booked window and the applicable
+cap. Other promotions may use different baselines. Preserve the underlying meter
+readings and wait for supplier confirmation before recording any award.

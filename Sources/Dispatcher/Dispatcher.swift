@@ -219,3 +219,16 @@ extension Dispatcher {
     return try await plugin.heatPumpStatus(account: account)
   }
 }
+
+extension Dispatcher {
+  /// Run a registered adapter's optional read under the same concurrency rules as ingestion.
+  public func read<P: Plugin, T: Sendable>(
+    _ source: Source, using type: P.Type,
+    operation: @Sendable (P) async throws -> T
+  ) async throws -> T {
+    guard let plugin = plugins[source] as? P else { throw DispatchFailure.unsupported }
+    try begin(source)
+    defer { active.remove(source) }
+    return try await operation(plugin)
+  }
+}

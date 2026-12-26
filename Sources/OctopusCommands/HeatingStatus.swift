@@ -5,16 +5,30 @@ import GridLessCore
 import GridLessStorage
 
 extension OctopusSample {
-  /// One explicit probe. Device inventory, zone labels and credentials stay out of the journal.
-  func heatingStatus(catalog: PluginCatalog, store: Store) async throws {
+  /// Store timestamped observations without user-assigned zone names.
+  func heatingStatus(catalog: PluginCatalog, store: Store, cached: Bool) async throws {
+    if cached {
+      Self.display(try await store.heating(for: source))
+      return
+    }
     let dispatcher = try Dispatcher(catalog: catalog, sink: store, concurrency: 1)
     let source = try await connectMeter(scope: .sample, to: dispatcher)
-    let account = try Terminal.prompt("Octopus account number (A-…, hidden): ")
     let snapshots = try await ManualRequest.run(
       for: source, budget: store, cooldown: Self.minimumInterval
     ) {
-      try await dispatcher.heatPumpStatus(source, account: account)
+      try await dispatcher.heatPumpStatus(source, account: "")
     }
+    let anonymous = snapshots.map { status in
+      HeatPumpSnapshot(
+        activity: status.activity, mode: status.mode,
+        zones: status.zones.map { .init(name: nil, celsius: $0.celsius) },
+        targetCelsius: status.targetCelsius)
+    }
+    try await store.saveHeating(anonymous, for: source, at: Int64(Date.now.timeIntervalSince1970))
+    Self.display(anonymous)
+  }
+
+  static func display(_ snapshots: [HeatPumpSnapshot]) {
     if snapshots.isEmpty { print("No heat pump status returned for this account.") }
     for (index, status) in snapshots.enumerated() {
       print("Heat pump \(index+1) · last reported values")

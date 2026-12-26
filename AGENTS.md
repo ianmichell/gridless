@@ -28,7 +28,7 @@ repository. Keep the package dependency boundaries intact.
 - Identify measurement points by device and channel. Distinguish cumulative registers, interval
   totals and instantaneous values. A reading is evidence, never an automatic ledger posting.
 - Keep the sample to one UTC day. Explicit backfill may cover seven UK days. Limit each manual
-  command to one meter and one page. Preserve the local cooldown and longer server deadlines.
+  command to one meter and one page per week. Only explicit history batches may fetch up to four weekly pages with 30 seconds between them. Preserve the local cooldown and longer server deadlines.
 
 ## Working agreements
 

@@ -24,7 +24,7 @@ extension Store {
     [source.discriminator, source.id.uuidString, type].joined(separator: ":")
   }
 
-  private func snapshot<T: Decodable>(source: Source, type: String) throws -> T? {
+  func snapshot<T: Decodable>(source: Source, type: String) throws -> T? {
     guard
       let event = try connection.events(
         "WHERE stream=? ORDER BY version DESC LIMIT 1",
@@ -34,12 +34,21 @@ extension Store {
     return try JSONDecoder().decode(T.self, from: event.payload)
   }
 
-  private func saveSnapshot<T: Codable & Equatable>(
+  func saveSnapshot<T: Codable & Equatable>(
     _ value: T, source: Source, type: String, now: Int64
+  ) throws {
+    try updateSnapshot(source: source, type: type, now: now) { (_: T?) in value }
+  }
+
+  /// Merge under the same SQLite transaction as the append, including across CLI processes.
+  func updateSnapshot<T: Codable & Equatable>(
+    source: Source, type: String, now: Int64, merge: (T?) -> T
   ) throws {
     let c = connection
     try c.transaction {
-      if try snapshot(source: source, type: type) == value { return }
+      let prior: T? = try snapshot(source: source, type: type)
+      let value = merge(prior)
+      if prior == value { return }
       try c.append(
         value, id: UUID(), stream: stream(source, type), type: type, effectiveUTC: now,
         correlation: UUID())

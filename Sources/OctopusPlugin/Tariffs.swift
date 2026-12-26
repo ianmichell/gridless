@@ -63,6 +63,13 @@ extension Octopus: TariffPlugin {
 
   /// Published VAT-inclusive electricity prices in pence/kWh. No account credentials.
   public func rates(code: String, window: Range<Int64>) async throws -> [TariffPeriod] {
+    try await rates(code: code, window: window, band: .standard)
+  }
+
+  /// Each publication describes one band. Its validity dates do not define daily switching times.
+  public func rates(code: String, window: Range<Int64>, band: RateBand) async throws
+    -> [TariffPeriod]
+  {
     struct Page: Decodable {
       struct Price: Decodable {
         let validFrom: Date
@@ -78,7 +85,7 @@ extension Octopus: TariffPlugin {
       !window.isEmpty, window.lowerBound >= 0, window.count <= 7 * 86400 + 3600
     else { throw ProviderError.invalidInput }
     let product = parts.dropFirst(2).dropLast().joined(separator: "-")
-    let path = "/v1/products/\(product)/electricity-tariffs/\(code)/standard-unit-rates/"
+    let path = "/v1/products/\(product)/electricity-tariffs/\(code)/\(band.rawValue)-unit-rates/"
     guard let base = URL(string: "https://api.oegb-kraken.energy" + path) else {
       throw ProviderError.invalidInput
     }

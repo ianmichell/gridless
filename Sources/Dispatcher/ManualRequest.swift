@@ -17,6 +17,21 @@ public enum ManualRequest {
     public let until: Int64
   }
 
+  /// Serial weekly pages. The caller returns false on gaps. Errors end the batch immediately.
+  public static func weeklyBatch(
+    count: Int,
+    pause: @Sendable () async throws -> Void = { try await Task.sleep(for: .seconds(30)) },
+    page: (Int) async throws -> Bool
+  ) async throws {
+    guard (1...4).contains(count) else { throw ProviderError.invalidInput }
+    for index in 0..<count {
+      try Task.checkCancellation()
+      if index > 0 { try await pause() }
+      try Task.checkCancellation()
+      if try await !page(index) { return }
+    }
+  }
+
   public static func run<T: Sendable>(
     for source: Source, budget: any RequestBudget, cooldown: Int64 = 900,
     retryAfter401: Bool = false, clock: @Sendable () -> Date = { Date() },

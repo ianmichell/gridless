@@ -153,3 +153,27 @@ func manualThrottlingPersistsWithoutRetrying(_ hint: String) async throws {
     try await request(1005)
   }
 }
+@Test func weeklyBatchStopsAtAGapOrProviderError() async throws {
+  var visited = [Int]()
+  try await ManualRequest.weeklyBatch(
+    count: 4, pause: {},
+    page: { index in
+      visited.append(index)
+      return index == 0
+    })
+  #expect(visited == [0, 1])
+  await #expect(throws: ProviderError.transport) {
+    try await ManualRequest.weeklyBatch(
+      count: 4, pause: {},
+      page: { index in
+        #expect(index == 0)
+        throw ProviderError.transport
+      })
+  }
+  await #expect(throws: ProviderError.invalidInput) {
+    try await ManualRequest.weeklyBatch(count: 5) { _ in
+      Issue.record("Oversized batch started")
+      return true
+    }
+  }
+}

@@ -13,6 +13,8 @@ extension Octopus: HeatPumpStatusPlugin {
       }
       let devices: [Device]
     }
+    let token = try await sessionToken()
+    let account = try await resolvedAccount(account, token: token)
     guard account.hasPrefix("A-"), account.count > 2,
       account.allSatisfy({ $0.isASCII && ($0.isLetter || $0.isNumber || $0 == "-") })
     else { throw ProviderError.invalidInput }
@@ -34,7 +36,6 @@ extension Octopus: HeatPumpStatusPlugin {
         }
       }
       """
-    let token = try await sessionToken()
     let result: Response = try await graphql(query, variables: ["account": account], token: token)
     return result.devices.filter { $0.deviceType == "HEAT_PUMPS" && $0.isSimulated == false }
       .compactMap { $0.status?.snapshot }

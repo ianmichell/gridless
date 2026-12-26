@@ -12,8 +12,10 @@ public enum OctopusCommands: CommandPlugin {
     "meters": "", "setup": "[import|export] [--meter NAME]", "check": "[--meter NAME]",
     "sample": "[--retry-after-401] [--meter NAME]", "backfill": "[--previous] [--meter NAME]",
     "chart": "[YYYY-MM-DD] [--meter NAME]", "inspect": "[YYYY-MM-DD] [--meter NAME]",
-    "summary": "[--meter NAME]", "tariffs": "[discover|account|rates] [--meter NAME]",
-    "cosy": "status [--meter NAME]",
+    "summary": "[--meter NAME]", "tariffs": "[discover|account|rates [BAND]] [--meter NAME]",
+    "cosy": "status|cached [--meter NAME]", "pair-export": "[--meter NAME]",
+    "record-session": "ID KIND START END yes|no|unknown [TOKENS|-] [PENCE|-]",
+    "sessions": "[CAMPAIGN] [--meter NAME]", "history": "WEEKS [--meter NAME]",
   ]
   public static func run(_ args: [String], context: CommandContext) async throws {
     let root = context.root
@@ -60,6 +62,30 @@ public enum OctopusCommands: CommandPlugin {
       return
     }
     let store = try Store(at: db)
+    if words.count == 3, words.prefix(2) == ["tariffs", "rates"],
+      let band = RateBand(rawValue: words[2])
+    {
+      try await meter.tariffs(
+        catalog: context.catalog, store: store, operation: "rates", band: band)
+      return
+    }
+    if words == ["pair-export"] {
+      try await meter.pairExport(context: context, store: store)
+      return
+    }
+    if verb == "record-session" {
+      guard meter.direction == .inbound else { throw SampleError.wrongMeter }
+      let event = try OctopusSample.session(Array(words.dropFirst()))
+      try await store.saveSessions(
+        [event], for: meter.source, at: Int64(Date.now.timeIntervalSince1970))
+      print("Recorded locally. No supplier action taken.")
+      return
+    }
+    if verb == "sessions", words.count <= 2 {
+      try await meter.sessions(
+        context: context, store: store, slug: words.count == 2 ? words.last : nil)
+      return
+    }
     if words == ["tariffs", "discover"] || words == ["tariffs"] || words == ["tariffs", "account"]
       || words == ["tariffs", "rates"]
     {
@@ -67,8 +93,9 @@ public enum OctopusCommands: CommandPlugin {
         catalog: context.catalog, store: store, operation: words.count == 2 ? words.last : nil)
       return
     }
-    if words == ["cosy", "status"] {
-      try await meter.heatingStatus(catalog: context.catalog, store: store)
+    if words == ["cosy", "status"] || words == ["cosy", "cached"] {
+      try await meter.heatingStatus(
+        catalog: context.catalog, store: store, cached: words.last == "cached")
       return
     }
     let history = try await store.history(for: meter.source)
@@ -77,6 +104,10 @@ public enum OctopusCommands: CommandPlugin {
       history.direction != meter.direction
     {
       throw SampleError.mismatch
+    }
+    if verb == "history", words.count == 2, let weeks = Int(words[1]), (1...4).contains(weeks) {
+      try await meter.history(weeks: weeks, context: context, store: store)
+      return
     }
     switch words {
     case ["sample"], ["sample", "--retry-after-401"]:

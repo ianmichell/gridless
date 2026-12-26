@@ -1,8 +1,8 @@
 import Foundation
 
 /// Each status and temperature carries its own provider timestamp. Missing means unknown.
-public struct HeatPumpSnapshot: Sendable {
-  public struct Report<Value: Sendable>: Sendable {
+public struct HeatPumpSnapshot: Sendable, Codable, Equatable {
+  public struct Report<Value: Sendable & Codable & Equatable>: Sendable, Codable, Equatable {
     public let timestamp: Date?
     public let value: Value?
     public init(timestamp: Date?, value: Value?) {
@@ -12,7 +12,7 @@ public struct HeatPumpSnapshot: Sendable {
   }
 
   /// Zone names are display labels, not durable stream IDs.
-  public struct Zone: Sendable {
+  public struct Zone: Sendable, Codable, Equatable {
     public let name: String?
     public let celsius: Report<Double>
     public init(name: String?, celsius: Report<Double>) {
