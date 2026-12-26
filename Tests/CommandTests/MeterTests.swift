@@ -1,0 +1,51 @@
+import Foundation
+import GridLessCore
+import GridLessStorage
+import Testing
+
+@testable import gridless
+
+@Test func legacyMeterAndNamedExportsRemainIsolated() async throws {
+  let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+  try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
+  defer { try? FileManager.default.removeItem(at: root) }
+  let original = try OctopusSample.file(in: root, name: "default")
+  let outgoing = try OctopusSample.file(in: root, name: "outgoing")
+  let legacyID = UUID()
+  let day: Int64 = 1_727_740_800
+  let old = try PropertyListSerialization.data(
+    fromPropertyList: [
+      "id": legacyID.uuidString, "dayUTC": day, "serial": "FAKE", "mpan": "0000000000000",
+    ], format: .binary, options: 0)
+  try old.write(to: original)
+  let config = OctopusSample(
+    id: UUID(), mpan: "0000000000001", serial: "FAKE", dayUTC: day, configuredDirection: .outbound)
+  let encoder = PropertyListEncoder()
+  encoder.outputFormat = .xml
+  try encoder.encode(config).write(to: outgoing)
+  let names = try OctopusSample.all(in: root).map { $0.0 }
+  #expect(Set(names) == ["default", "outgoing"])
+  let inbound = try OctopusSample.load(original)
+  let outbound = try OctopusSample.load(outgoing)
+  #expect(inbound.direction == .inbound)
+  #expect(inbound.id == legacyID)
+  #expect(outbound.direction == .outbound)
+  #expect(throws: SampleError.badAlias) { try OctopusSample.file(in: root, name: "../private") }
+  let store = try Store(at: root.appendingPathComponent("test.sqlite"))
+  func row(_ meter: OctopusSample, _ value: Double) throws -> Reading {
+    try Reading(
+      source: meter.source,
+      observation: Observation(
+        point: meter.point, direction: meter.direction,
+        startUTC: day, quantity: .energy(wh: value, seconds: 1800)))
+  }
+  try await store.commit([row(inbound, 800), row(outbound, 25)])
+  #expect(try await inbound.report(store: store).samples[day] == 0.8)
+  #expect(try await outbound.report(store: store).samples[day] == 0.025)
+  try await store.saveHistory(
+    TariffHistory(direction: .outbound, agreements: []), for: inbound.source, at: day)
+  await #expect(throws: SampleError.mismatch) {
+    try await Commands.run(["backfill"], root: root, db: root.appendingPathComponent("test.sqlite"))
+  }
+  #expect(try await store.nextAttempt(for: inbound.source) == nil)
+}

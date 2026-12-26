@@ -1,7 +1,7 @@
 import Foundation
 
 /// A half-open price interval in GBP pence per kilowatt-hour.
-public struct TariffPeriod: Sendable {
+public struct TariffPeriod: Codable, Equatable, Sendable {
   public let code: String
   public let start: Date
   public let end: Date?

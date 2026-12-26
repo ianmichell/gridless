@@ -110,3 +110,25 @@ private func withStore(_ test: (Store, Dispatcher) async throws -> Void) async t
     #expect(await terminated.next() == true)
   }
 }
+
+@Test(arguments: ["1800", "Thu, 01 Jan 1970 00:31:40 GMT"])
+func manualThrottlingPersistsWithoutRetrying(_ hint: String) async throws {
+  try await withStore { store, _ in
+    let source = try Source("test", id: UUID())
+    let now: @Sendable () -> Date = { Date(timeIntervalSince1970: 100) }
+    let error = ProviderError.http(429, retryAfter: hint)
+    await #expect(throws: error) {
+      try await ManualRequest.run(for: source, budget: store, clock: now) { () -> Void in
+        throw error
+      }
+    }
+    #expect(try await store.nextAttempt(for: source) == 1900)
+    await #expect(throws: ManualRequest.CoolingDown.self) {
+      try await ManualRequest.run(
+        for: source, budget: store, clock: { Date(timeIntervalSince1970: 1001) }
+      ) {
+        Issue.record("The server's deadline must override the local fifteen minutes")
+      }
+    }
+  }
+}

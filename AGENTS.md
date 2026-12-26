@@ -26,7 +26,8 @@ repository. Keep the package dependency boundaries intact.
   with every sample. Replay must work without a plugin, network, current clock or Keychain.
 - Identify measurement points by device and channel. Distinguish cumulative registers, interval
   totals and instantaneous values. A reading is evidence, never an automatic ledger posting.
-- Keep the opt-in live test to one meter, one UTC day and one page until explicitly expanded.
+- Keep the sample to one UTC day. Explicit backfill may cover seven UK days. Limit each manual
+  command to one meter and one page. Preserve the local cooldown and longer server deadlines.
 
 ## Working agreements
 

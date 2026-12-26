@@ -27,3 +27,9 @@ public enum ProviderError: Error, Equatable {
   case http(Int, retryAfter: String?)
   case invalidPage
 }
+
+/// Optional account metadata and published unit rates. Each call performs one bounded read.
+public protocol TariffPlugin: Plugin {
+  func agreements(account: String) async throws -> TariffHistory
+  func rates(code: String, window: Range<Int64>) async throws -> [TariffPeriod]
+}

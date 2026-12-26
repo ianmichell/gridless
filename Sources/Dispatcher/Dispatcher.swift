@@ -159,3 +159,27 @@ public actor Dispatcher {
     return failed
   }
 }
+
+extension Dispatcher {
+  /// Only the caller-selected account is queried, without starting a scheduled job.
+  public func agreements(_ source: Source, account: String) async throws -> TariffHistory {
+    guard let plugin = plugins[source] as? any TariffPlugin else {
+      throw DispatchFailure.unsupported
+    }
+    try begin(source)
+    defer { active.remove(source) }
+    return try await plugin.agreements(account: account)
+  }
+
+  /// Request a single published tariff for the reporting window.
+  public func rates(_ source: Source, code: String, window: Range<Int64>) async throws
+    -> [TariffPeriod]
+  {
+    guard let plugin = plugins[source] as? any TariffPlugin else {
+      throw DispatchFailure.unsupported
+    }
+    try begin(source)
+    defer { active.remove(source) }
+    return try await plugin.rates(code: code, window: window)
+  }
+}

@@ -4,7 +4,7 @@ import GridLessCore
 import SQLite3
 
 /// Serialises immutable event writes and mutable ingestion progress.
-public actor Store: Ingestion {
+public actor Store: Ingestion, RequestBudget {
   let connection: Connection
 
   /// Migrate atomically before accepting new events.
@@ -82,24 +82,66 @@ public actor Store: Ingestion {
 
 extension Store {
   /// Reserve a manual request across processes. A failed request still consumes the slot.
-  public func reserveRequest(for source: Source, at now: Int64, cooldown: Int64) throws -> Bool {
+  public func reserveRequest(
+    for source: Source, at now: Int64, cooldown: Int64, retryAfter401: Bool = false
+  ) throws -> Bool {
     guard cooldown > 0, !now.addingReportingOverflow(cooldown).overflow else {
       throw DataError.invalidReading
     }
     let c = connection
     var reserved = false
+    let key = source.discriminator + ":" + source.id.uuidString
     try c.transaction {
+      // Older clients recorded only the deadline. An explicit user-confirmed 401 can
+      // consume one retry on that legacy slot. New attempts default to blocked.
+      try c.run(
+        "CREATE TABLE IF NOT EXISTS auth_retry(source TEXT PRIMARY KEY, eligible INTEGER NOT NULL) STRICT"
+      )
+      var eligible = retryAfter401
+      try c.run("SELECT eligible FROM auth_retry WHERE source=?", [key]) { row in
+        eligible = retryAfter401 && sqlite3_column_int(row, 0) == 1
+      }
       try c.run(
         """
         INSERT INTO attempts(source,nextUTC) VALUES(?,?)
         ON CONFLICT(source) DO UPDATE SET nextUTC=excluded.nextUTC
-        WHERE nextUTC<=? RETURNING nextUTC
+        WHERE nextUTC<=? OR ?='1' RETURNING nextUTC
         """,
-        [source.discriminator + ":" + source.id.uuidString, String(now + cooldown), String(now)]
+        [key, String(now + cooldown), String(now), eligible ? "1" : "0"]
       ) { _ in
         reserved = true
       }
+      if reserved {
+        try c.run("INSERT OR REPLACE INTO auth_retry VALUES(?,0)", [key])
+      }
     }
     return reserved
+  }
+
+  /// Only the original failed authentication can open a single manual retry.
+  public func markUnauthorized(for source: Source, deadline: Int64) throws {
+    try connection.run(
+      """
+      UPDATE auth_retry SET eligible=1 WHERE source=?1
+        AND EXISTS(SELECT 1 FROM attempts WHERE source=?1 AND nextUTC=?2)
+      """, [source.discriminator + ":" + source.id.uuidString, String(deadline)])
+  }
+}
+
+extension Store {
+  /// Server deadlines can extend the local cooldown, never shorten it.
+  public func postpone(_ source: Source, until deadline: Int64) throws {
+    try connection.run(
+      "UPDATE attempts SET nextUTC=max(nextUTC,CAST(? AS INTEGER)) WHERE source=?",
+      [String(deadline), source.discriminator + ":" + source.id.uuidString])
+  }
+
+  public func nextAttempt(for source: Source) throws -> Int64? {
+    var next: Int64?
+    try connection.run(
+      "SELECT nextUTC FROM attempts WHERE source=?",
+      [source.discriminator + ":" + source.id.uuidString]
+    ) { next = sqlite3_column_int64($0, 0) }
+    return next
   }
 }

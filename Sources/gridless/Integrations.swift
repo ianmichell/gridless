@@ -11,13 +11,14 @@ enum Integrations {
     try PluginCatalog([Octopus.self, Tesla.self])
   }
 
-  static func connectMeter(id: UUID, mpan: String, serial: String, to dispatcher: Dispatcher)
+  static func connectMeter(meter: OctopusSample, scope: Octopus.Scope, to dispatcher: Dispatcher)
     async throws -> Source
   {
-    let keychain = Keychain(source: try Source(Octopus.discriminator, id: id))
+    let id = meter.id
+    let keychain = Keychain(source: try meter.source)
     let plugin = try Octopus(
-      point: MeasurementPoint(device: Device(id: id, category: "meter"), channel: "grid"),
-      mpan: mpan, serial: serial, apiKey: { try await keychain.read() })
+      point: meter.point, direction: meter.direction, scope: scope,
+      mpan: meter.mpan, serial: meter.serial, apiKey: { try await keychain.read() })
     return try await dispatcher.register(plugin, id: id)
   }
 

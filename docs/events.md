@@ -43,3 +43,11 @@ Older overwritten values cannot be reconstructed. The original table remains as 
 The import preserves source aliases, effective times and acknowledgement state. It assigns
 device aliases from source UUIDs and maps old flows to channels. New stream keys replace the
 prototype CloudKit record names. Live sync has not been enabled. Back up before an upgrade.
+
+## Tariffs
+
+Supplier verification appends a tariff.history snapshot of the selected meter's direction and
+agreements. A tariff.rates snapshot contains dated published unit prices. Identical responses
+are no-ops. The local source namespace separates meters. The snapshot effective UTC timestamp
+records when it was observed. Agreement and rate periods carry their own historical boundaries.
+These events are excluded from the measurement and energy projections.

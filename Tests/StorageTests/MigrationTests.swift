@@ -74,3 +74,14 @@ private func execute(_ sql: String, at file: URL) throws {
   try execute("PRAGMA user_version=999;", at: file)
   #expect(throws: StorageError.unsupportedSchema) { try Store(at: file) }
 }
+
+@Test func existingCooldownAllowsOneConfirmedLegacy401Retry() async throws {
+  let file = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+  defer { try? FileManager.default.removeItem(at: file) }
+  let store = try Store(at: file)
+  let source = try Source("demo", id: UUID())
+  try execute("INSERT INTO attempts VALUES('demo:\(source.id.uuidString)',1000)", at: file)
+  #expect(try await !store.reserveRequest(for: source, at: 100, cooldown: 900))
+  #expect(try await store.reserveRequest(for: source, at: 101, cooldown: 900, retryAfter401: true))
+  #expect(try await !store.reserveRequest(for: source, at: 102, cooldown: 900, retryAfter401: true))
+}

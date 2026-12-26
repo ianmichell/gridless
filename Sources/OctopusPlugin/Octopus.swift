@@ -3,23 +3,29 @@ import GridLessCore
 import GridLessHTTP
 import PluginAPI
 
-/// Read-only UK electricity import for one meter.
+/// Read-only UK electricity consumption or export for one meter.
 public struct Octopus: PullPlugin {
   public static let discriminator = "octopus"
   private let point: MeasurementPoint
+  public enum Scope: Sendable { case sample, week }
+  private let direction: FlowDirection
+  private let scope: Scope
   private let pageLimit: Int
-  private let mpan: String
-  private let serial: String
-  private let apiKey: @Sendable () async throws -> String
-  private let fetch: HTTPClient.Fetch
+  let mpan: String
+  let serial: String
+  let apiKey: @Sendable () async throws -> String
+  let fetch: HTTPClient.Fetch
 
   public init(
-    point: MeasurementPoint, pageLimit: Int = 1, mpan: String, serial: String,
+    point: MeasurementPoint, direction: FlowDirection = .inbound, scope: Scope = .sample,
+    pageLimit: Int = 1, mpan: String, serial: String,
     apiKey: @escaping @Sendable () async throws -> String,
     fetch: @escaping HTTPClient.Fetch = HTTPClient().fetch
   ) {
     self.point = point
-    self.pageLimit = min(2, pageLimit)
+    self.direction = direction
+    self.scope = scope
+    self.pageLimit = scope == .week ? 1 : min(2, pageLimit)
     self.mpan = mpan
     self.serial = serial
     self.apiKey = apiKey
@@ -47,14 +53,22 @@ public struct Octopus: PullPlugin {
       && serial.allSatisfy({ $0.isASCII && ($0.isLetter || $0.isNumber || $0 == "-") })
   }
 
-  /// Fetch up to one UTC day of half-hour totals, converting kWh to Wh.
+  /// Reject clear clipboard mistakes without assuming a particular key prefix or length.
+  public static func plausibleKey(_ key: String, mpan: String, serial: String) -> Bool {
+    !key.isEmpty && key != mpan && key != serial && !key.contains(":")
+      && !key.contains(where: { $0.isWhitespace || $0.isNewline })
+  }
+
+  /// Fetch up to one UTC day or seven UK days of half-hour totals, converting kWh to Wh.
   public func pull(_ window: Range<Int64>) async throws -> [Observation] {
     guard Self.validMeter(mpan: mpan, serial: serial), !window.isEmpty, window.lowerBound >= 0,
       window.lowerBound % 1800 == 0, window.upperBound % 1800 == 0,
-      window.count <= 86400
+      direction != .net, window.count <= (scope == .week ? 7 * 86400 + 3600 : 86400)
     else { throw ProviderError.invalidInput }
     let apiKey = try await apiKey()
-    guard !apiKey.isEmpty else { throw ProviderError.invalidInput }
+    guard Self.plausibleKey(apiKey, mpan: mpan, serial: serial) else {
+      throw ProviderError.invalidInput
+    }
     let path = "/v1/electricity-meter-points/\(mpan)/meters/\(serial)/consumption/"
     let host = "api.oegb-kraken.energy"
     func stamp(_ time: Int64) -> String {
@@ -64,7 +78,8 @@ public struct Octopus: PullPlugin {
     var url = base.appending(queryItems: [
       .init(name: "period_from", value: stamp(window.lowerBound)),
       .init(name: "period_to", value: stamp(window.upperBound)),
-      .init(name: "order_by", value: "period"), .init(name: "page_size", value: "100"),
+      .init(name: "order_by", value: "period"),
+      .init(name: "page_size", value: scope == .week ? "340" : "100"),
     ])
     let formatter = ISO8601DateFormatter()
     var readings = [Observation]()
@@ -86,7 +101,7 @@ public struct Octopus: PullPlugin {
           guard intervals.insert(epoch).inserted else { throw ProviderError.invalidPage }
           readings.append(
             try Observation(
-              point: point, direction: .inbound,
+              point: point, direction: direction,
               startUTC: epoch, quantity: .energy(kilowattHours: item.consumption, seconds: 1800)))
         }
       }

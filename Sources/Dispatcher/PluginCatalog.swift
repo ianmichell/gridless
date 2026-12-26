@@ -23,6 +23,7 @@ public struct PluginCatalog: Sendable {
       if plugin is any PullPlugin.Type { operations.append("pull") }
       if plugin is any PollPlugin.Type { operations.append("poll") }
       if plugin is any WatchPlugin.Type { operations.append("watch") }
+      if plugin is any TariffPlugin.Type { operations.append("tariffs") }
       return operations
     }
   }

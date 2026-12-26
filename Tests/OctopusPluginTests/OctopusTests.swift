@@ -53,3 +53,15 @@ import Testing
     try await client.pull(0..<1800)
   }
 }
+
+@Test(arguments: ["0000000000000", "TEST", "fake:", "fake key", ""])
+func accidentalPasteFailsBeforeSendingAuthorization(_ paste: String) async throws {
+  let client = try Octopus(
+    point: MeasurementPoint(device: Device(id: UUID(), category: "meter"), channel: "grid"),
+    mpan: "0000000000000", serial: "TEST", apiKey: { paste },
+    fetch: { _ in
+      Issue.record("Unexpected network call")
+      return Data()
+    })
+  await #expect(throws: ProviderError.invalidInput) { try await client.pull(0..<1800) }
+}

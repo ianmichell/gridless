@@ -6,7 +6,7 @@ GridLess is a local-first home energy project for Apple Silicon Macs, written in
 
 ## Status
 
-Swift 6 package for macOS 14+. Run `swift run gridless plugins` to list integrations offline. The CLI supports database setup and backups. The Octopus sample is opt-in and limited to one UTC day. See the [roadmap](ROADMAP.md).
+Swift 6 package for macOS 14+. Run `swift run gridless plugins` to list integrations offline. The CLI supports database setup, backups and [named meters, weekly charts, half-hour inspection and tariff history](docs/octopus.md). See the [roadmap](ROADMAP.md).
 
 ## First live test
 
@@ -24,7 +24,7 @@ All input is hidden. The key goes into the login Keychain. The MPAN, serial, ran
 alias and sample date stay in ~/Library/Application Support/GridLess/Octopus.plist.
 Setup makes no HTTP calls. Repeating it for the same meter replaces the key.
 
-Only `sample octopus` contacts the provider. It asks once for the UTC calendar day three
+In this first test, only `sample octopus` contacts the provider. It asks once for the UTC calendar day three
 dates before setup. The limit is 48 half-hours and one page. A UK summer day starts at a
 different UTC time, so this is a test window rather than a local billing day.
 A successful response, including an incomplete or empty day, is cached. Repeating the command
@@ -32,12 +32,19 @@ then uses local data. The summary reports observed kWh and coverage. It never qu
 
 A failed attempt has a 15-minute local cooldown. There is no automatic retry. If the provider
 reports a rate limit, respect its longer waiting period before attempting another request.
-No ongoing collection or date-range import is enabled.
+The separate `backfill` command is limited to the sample week. No background collection is enabled.
 
 
-## First release
+## After the first sample
 
-The planned command-line workflow is to configure an import meter once, backfill a date range, then sync new readings whenever the Mac is available. Daily summaries will flag missing readings so an incomplete day never looks like an energy saving.
+```sh
+.build/release/gridless inspect
+.build/release/gridless backfill
+.build/release/gridless chart
+```
+
+Inspect and chart work offline. Backfill requests up to seven UK days in one page if
+intervals are missing. See [Octopus commands](docs/octopus.md) for export meters and tariffs.
 
 ## Development
 
@@ -98,3 +105,15 @@ Developer ID signature or notarisation.
 ## Licence
 
 GridLess is licensed under the [Apache License, Version 2.0](LICENSE).
+
+## Troubleshooting HTTP 401
+
+Run `.build/release/gridless check octopus` and paste a manually selected API key at the
+hidden prompt. This compares locally and asks before replacing a different Keychain value.
+It does not contact Octopus or change the sample cooldown. Matching values cannot confirm
+that the key is active or belongs to the configured meter.
+
+Only after confirming a 401 and correcting the key, use
+`.build/release/gridless sample octopus --retry-after-401` for one immediate manual retry.
+Earlier builds stored only a deadline, so the flag relies on your confirmation for that
+first legacy attempt. Never use it after a rate limit.

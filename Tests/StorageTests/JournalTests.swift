@@ -79,3 +79,42 @@ import Testing
   #expect(try await !second.reserveRequest(for: source, at: 999, cooldown: 900))
   #expect(try await second.reserveRequest(for: source, at: 1000, cooldown: 900))
 }
+
+@Test func onlyAnUnauthorizedAttemptPermitsOneManualRetry() async throws {
+  let file = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+  defer { try? FileManager.default.removeItem(at: file) }
+  let store = try Store(at: file)
+  let source = try Source("demo", id: UUID())
+  #expect(try await store.reserveRequest(for: source, at: 100, cooldown: 900))
+  #expect(try await !store.reserveRequest(for: source, at: 101, cooldown: 900, retryAfter401: true))
+  try await store.markUnauthorized(for: source, deadline: 1000)
+  #expect(try await !store.reserveRequest(for: source, at: 102, cooldown: 900))
+  #expect(try await store.reserveRequest(for: source, at: 103, cooldown: 900, retryAfter401: true))
+  #expect(try await !store.reserveRequest(for: source, at: 104, cooldown: 900, retryAfter401: true))
+}
+
+@Test func tariffSnapshotsRemainScopedAndReplayWithoutDuplicates() async throws {
+  let file = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+  defer { try? FileManager.default.removeItem(at: file) }
+  let store = try Store(at: file)
+  let source = try Source("test", id: UUID())
+  let other = try Source("test", id: UUID())
+  let start = Date(timeIntervalSince1970: 0)
+  let original = try TariffAgreement(code: "TEST", start: start, end: nil)
+  let revised = try TariffAgreement(
+    code: "TEST", start: start, end: Date(timeIntervalSince1970: 86400))
+  let current = TariffHistory(direction: .inbound, agreements: [revised])
+  try await store.saveHistory(
+    TariffHistory(direction: .inbound, agreements: [original]), for: source, at: 10)
+  try await store.saveHistory(current, for: source, at: 20)
+  try await store.saveHistory(current, for: source, at: 21)
+  let prices = try [TariffPeriod(code: "TEST", start: start, end: nil, pencePerKWh: 7.5)]
+  try await store.saveRates(prices, for: source, at: 22)
+  let reopened = try Store(at: file)
+  #expect(try await reopened.history(for: source) == current)
+  #expect(try await reopened.history(for: other) == nil)
+  #expect(try await reopened.rates(for: source) == prices)
+  #expect(try await reopened.measurements().isEmpty)
+  #expect(
+    try await reopened.events().map(\.type) == ["tariff.history", "tariff.history", "tariff.rates"])
+}

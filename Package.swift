@@ -25,6 +25,8 @@ let package = Package(
         "PluginAPI",
         "GridLessCore",
       ]),
+    .testTarget(
+      name: "CommandTests", dependencies: ["gridless", "GridLessCore", "GridLessStorage"]),
     .testTarget(name: "GridLessCoreTests", dependencies: ["GridLessCore"]),
     .testTarget(
       name: "OctopusPluginTests",
