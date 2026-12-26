@@ -132,3 +132,24 @@ func manualThrottlingPersistsWithoutRetrying(_ hint: String) async throws {
     }
   }
 }
+
+@Test func shortPacingAndUnspecifiedThrottleHaveSeparateDeadlines() async throws {
+  try await withStore { store, _ in
+    let source = try Source("example", id: UUID())
+    func request(_ time: TimeInterval, throttle: Bool = false) async throws {
+      try await ManualRequest.run(
+        for: source, budget: store, cooldown: 5, clock: { Date(timeIntervalSince1970: time) }
+      ) {
+        if throttle { throw ProviderError.http(429, retryAfter: nil) }
+      }
+    }
+    try await request(100)
+    await #expect(throws: ManualRequest.CoolingDown.self) { try await request(104) }
+    await #expect(throws: ProviderError.http(429, retryAfter: nil)) {
+      try await request(105, throttle: true)
+    }
+    #expect(try await store.nextAttempt(for: source) == 1005)
+    await #expect(throws: ManualRequest.CoolingDown.self) { try await request(110) }
+    try await request(1005)
+  }
+}

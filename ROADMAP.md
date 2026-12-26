@@ -22,15 +22,38 @@ Each milestone should be reviewable independently. Update the status and handoff
 6. Compare local forecasts against simple baselines using chronological holdouts. Version datasets, feature definitions and models locally.
 7. Expose validated read-only queries through Foundation Models with explicit handling for unavailable data.
 
+## Storage maintenance backlog
+
+- [ ] Measure journal, index, WAL and backup growth against several years of half-hour
+  readings and higher-frequency devices. Set a disk budget and maintenance thresholds.
+- [ ] Design immutable archive segments and verified snapshots. Preserve source IDs,
+  correction links, reversals, pending sync and replay across archive boundaries.
+  Test interrupted compaction, restoring a backup and reimporting an archived interval.
+  Agree retention and recovery rules before removing any local history.
+- [ ] Evaluate SQLite checkpoint and VACUUM scheduling separately. Measure reclaimed
+  space, temporary disk requirements and downtime on a copy first.
+
 ## Handoff
 
 SQLite v3 uses [immutable events](docs/events.md). The [Octopus commands](docs/octopus.md)
 support named import and export meters, weekly backfill, terminal reports, verification of
 agreement history and published unit prices. Unknown historical sources remain isolated.
-The initial import sample was live-tested. Export, account lookup and price requests have
-synthetic tests. No Tesla calls or scheduled sync.
+Import and GraphQL agreement discovery were live-tested. The live standard rate query returned no prices. Investigate account-specific
+pricing before computing costs. Export and Cosy status have synthetic tests. No Tesla calls or scheduled sync.
 
 Next, plan incremental collection with explicit control over request frequency. Keep the
 week limit until agreed otherwise. Consider meter changes and historical direction corrections
 before automatic account discovery. Published rates exclude smart dispatch and billing adjustments.
 The backup command captures SQLite only, excluding local setup and Keychain.
+
+Weekly history can now step backwards with backfill --previous. One additional historical
+week was imported and verified offline. The original sample and chart remain anchored.
+Tariff discovery exchanges the API key for a temporary GraphQL session. Cosy status is an
+opt-in live probe. See docs/octopus-capabilities.md before adding historical heating events.
+The mixed-household replay fixture covers overlapping grid feeds, zone temperatures,
+a charger and paired thermal/electrical measurements.
+
+Built-in command adapters and local executable plugins share the command registry.
+Runtime plugins can sample and analyse a UTC day. Next, design a GitHub index with
+publisher identity, integrity verification, compatibility checks and explicit installation.
+No remote installation or sandbox is implemented yet.

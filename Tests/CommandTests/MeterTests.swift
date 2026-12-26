@@ -1,9 +1,10 @@
+import CommandAPI
 import Foundation
 import GridLessCore
 import GridLessStorage
 import Testing
 
-@testable import gridless
+@testable import OctopusCommands
 
 @Test func legacyMeterAndNamedExportsRemainIsolated() async throws {
   let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
@@ -27,6 +28,14 @@ import Testing
   #expect(Set(names) == ["default", "outgoing"])
   let inbound = try OctopusSample.load(original)
   let outbound = try OctopusSample.load(outgoing)
+  #expect(try OctopusSample.select(in: root, alias: nil, target: .export).id == outbound.id)
+  #expect(try OctopusSample.select(in: root, alias: nil, target: .import).id == inbound.id)
+  await #expect(throws: SampleError.wrongMeter) {
+    try await CommandRegistry([OctopusCommands.self]).run(
+      ["octopus", "sample", "export", "--meter", "default"], root: root,
+      db: root.appendingPathComponent("wrong.sqlite"))
+  }
+  #expect(!FileManager.default.fileExists(atPath: root.appendingPathComponent("wrong.sqlite").path))
   #expect(inbound.direction == .inbound)
   #expect(inbound.id == legacyID)
   #expect(outbound.direction == .outbound)
@@ -45,7 +54,8 @@ import Testing
   try await store.saveHistory(
     TariffHistory(direction: .outbound, agreements: []), for: inbound.source, at: day)
   await #expect(throws: SampleError.mismatch) {
-    try await Commands.run(["backfill"], root: root, db: root.appendingPathComponent("test.sqlite"))
+    try await CommandRegistry([OctopusCommands.self]).run(
+      ["octopus", "backfill"], root: root, db: root.appendingPathComponent("test.sqlite"))
   }
   #expect(try await store.nextAttempt(for: inbound.source) == nil)
 }

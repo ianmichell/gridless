@@ -18,15 +18,33 @@ let package = Package(
     .target(name: "GridLessStorage", dependencies: ["GridLessCore", "Dispatcher"]),
     .target(name: "CloudKitAdapter", dependencies: ["GridLessCore"]),
     .target(name: "GridLessCredentials", dependencies: ["GridLessCore"]),
+    .target(
+      name: "CommandAPI",
+      dependencies: ["PluginAPI", "Dispatcher", "GridLessCore", "GridLessStorage"]),
+    .target(
+      name: "OctopusCommands",
+      dependencies: [
+        "CommandAPI", "OctopusPlugin", "GridLessCore", "Dispatcher", "GridLessStorage",
+        "GridLessCredentials", "PluginAPI",
+      ]),
+    .target(
+      name: "TeslaCommands",
+      dependencies: [
+        "CommandAPI", "TeslaPlugin", "GridLessCore", "Dispatcher", "GridLessStorage",
+        "GridLessCredentials", "PluginAPI",
+      ]),
     .executableTarget(
       name: "gridless",
       dependencies: [
-        "GridLessCredentials", "GridLessStorage", "Dispatcher", "OctopusPlugin", "TeslaPlugin",
-        "PluginAPI",
-        "GridLessCore",
+        "CommandAPI", "OctopusCommands", "TeslaCommands", "GridLessStorage", "Dispatcher",
+        "GridLessCredentials", "PluginAPI",
       ]),
     .testTarget(
-      name: "CommandTests", dependencies: ["gridless", "GridLessCore", "GridLessStorage"]),
+      name: "CommandTests",
+      dependencies: [
+        "CommandAPI", "OctopusCommands", "TeslaCommands", "PluginAPI", "GridLessCore",
+        "GridLessStorage",
+      ]),
     .testTarget(name: "GridLessCoreTests", dependencies: ["GridLessCore"]),
     .testTarget(
       name: "OctopusPluginTests",

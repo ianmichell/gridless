@@ -77,3 +77,18 @@ import Testing
   let prices = try await plugin.rates(code: "E-1R-DEMO-01-A", window: 0..<86400)
   #expect(prices.first?.pencePerKWh == Decimal(string: "7.1234"))
 }
+
+@Test func emptyPriceSeriesIsDifferentFromZeroPenceOrAnIncompletePage() async throws {
+  let point = try MeasurementPoint(device: Device(id: UUID(), category: "meter"), channel: "grid")
+  func plugin(next: String) -> Octopus {
+    Octopus(
+      point: point, mpan: "0000000000000", serial: "TEST",
+      apiKey: { throw ProviderError.invalidInput },
+      fetch: { _ in Data("{\"next\":\(next),\"results\":[]}".utf8) })
+  }
+  let rates = try await plugin(next: "null").rates(code: "E-1R-DEMO-A", window: 0..<86400)
+  #expect(rates.isEmpty)
+  await #expect(throws: ProviderError.invalidPage) {
+    try await plugin(next: "\"page2\"").rates(code: "E-1R-DEMO-A", window: 0..<86400)
+  }
+}

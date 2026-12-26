@@ -33,3 +33,13 @@ public protocol TariffPlugin: Plugin {
   func agreements(account: String) async throws -> TariffHistory
   func rates(code: String, window: Range<Int64>) async throws -> [TariffPeriod]
 }
+
+/// Optional authenticated discovery without a manually entered account number.
+public protocol AgreementDiscoveryPlugin: Plugin {
+  func discoverAgreements() async throws -> TariffHistory
+}
+
+/// Optional read-only inspection of current heating state.
+public protocol HeatPumpStatusPlugin: Plugin {
+  func heatPumpStatus(account: String) async throws -> [HeatPumpSnapshot]
+}

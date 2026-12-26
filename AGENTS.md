@@ -14,7 +14,8 @@ repository. Keep the package dependency boundaries intact.
   Keep provider identifiers out of device types, physical quantities and unit definitions.
 - The dispatcher owns schedules, concurrency limits, cancellation, retry timing, recovery and
   checkpoint coordination. Plugins independently implement supported pull, poll and watch
-  operations. Never call another plugin, schedule a private polling loop or write to storage.
+  operations. Delegate between command adapters only through CommandContext.invoke. Transport plugins never call peers, schedule a private polling loop or write to storage.
+- Keep the CLI provider-neutral. Register commands, including directional samples, through CommandAPI. Keep analysis and ML replaceable. Discovery must never execute plugin code.
 - Normalise at the plugin boundary. Preserve dimensions, time semantics, provenance and quality.
   Never sum overlapping reports of the same physical flow. See docs/plugins.md for examples.
 

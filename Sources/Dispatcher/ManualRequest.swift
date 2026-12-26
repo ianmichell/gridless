@@ -18,12 +18,12 @@ public enum ManualRequest {
   }
 
   public static func run<T: Sendable>(
-    for source: Source, budget: any RequestBudget,
+    for source: Source, budget: any RequestBudget, cooldown: Int64 = 900,
     retryAfter401: Bool = false, clock: @Sendable () -> Date = { Date() },
     operation: @Sendable () async throws -> T
   ) async throws -> T {
     let now = Int64(clock().timeIntervalSince1970)
-    let cooldown: Int64 = 900
+    guard cooldown > 0 else { throw ProviderError.invalidInput }
     guard
       try await budget.reserveRequest(
         for: source, at: now, cooldown: cooldown, retryAfter401: retryAfter401)
@@ -36,6 +36,10 @@ public enum ManualRequest {
       }
       if case .http(_, let hint?) = error, let deadline = retryDate(hint, relativeTo: clock()) {
         try await budget.postpone(source, until: deadline)
+      } else if case .http(429, _) = error {
+        // No usable server hint. Back off independently of normal interactive pacing.
+        try await budget.postpone(
+          source, until: Int64(clock().timeIntervalSince1970.rounded(.up)) + 900)
       }
       throw error
     }

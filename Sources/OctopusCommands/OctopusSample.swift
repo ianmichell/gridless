@@ -1,4 +1,4 @@
-import Darwin
+import CommandAPI
 import Dispatcher
 import Foundation
 import GridLessCore
@@ -9,6 +9,8 @@ import PluginAPI
 
 /// One named meter configuration. Older configurations represent import. Only the API key lives in Keychain.
 struct OctopusSample: Codable {
+  /// Local spacing for manual operations. Server throttling takes precedence.
+  static let minimumInterval: Int64 = 5
   let id: UUID
   let mpan: String
   let serial: String
@@ -43,25 +45,13 @@ struct OctopusSample: Codable {
     }
   }
 
-  static func prompt(_ label: String) throws -> String {
-    var buffer = [CChar](repeating: 0, count: 512)
-    defer { buffer.withUnsafeMutableBytes { _ = memset_s($0.baseAddress, $0.count, 0, $0.count) } }
-    guard readpassphrase(label, &buffer, 512, RPP_REQUIRE_TTY) != nil,
-      let value = buffer.withUnsafeBufferPointer({ ptr in
-        ptr.baseAddress.flatMap { String(validatingCString: $0) }
-      }),
-      !value.isEmpty, value.utf8.count < 511
-    else { throw ProviderError.invalidInput }
-    return value
-  }
-
   /// Pin a single day three UTC dates back to allow for delayed meter data.
   static func setup(at file: URL, direction: FlowDirection) async throws {
     print(
       "Enter the electricity \(direction == .inbound ? "import" : "export") meter details. All inputs are hidden."
     )
-    let mpan = try prompt("13-digit MPAN: ")
-    let serial = try prompt("Meter serial: ")
+    let mpan = try Terminal.prompt("13-digit MPAN: ")
+    let serial = try Terminal.prompt("Meter serial: ")
     guard Octopus.validMeter(mpan: mpan, serial: serial) else { throw ProviderError.invalidInput }
     let config: Self
     if FileManager.default.fileExists(atPath: file.path) {
@@ -79,7 +69,7 @@ struct OctopusSample: Codable {
         id: UUID(), mpan: mpan, serial: serial, dayUTC: midnight - 3 * 86400,
         configuredDirection: direction)
     }
-    let secret = try prompt("Octopus API key: ")
+    let secret = try Terminal.prompt("Octopus API key: ")
     guard Octopus.plausibleKey(secret, mpan: mpan, serial: serial) else {
       throw SampleError.badPaste
     }
@@ -98,7 +88,7 @@ struct OctopusSample: Codable {
     if stored == mpan || stored == serial {
       print("The saved key matches a meter identifier.")
     }
-    let candidate = try Self.prompt("Paste the API key again (hidden): ")
+    let candidate = try Terminal.prompt("Paste the API key again (hidden): ")
     guard Octopus.plausibleKey(candidate, mpan: mpan, serial: serial) else {
       throw SampleError.badPaste
     }
@@ -115,6 +105,26 @@ struct OctopusSample: Codable {
     print("Key updated. No provider contacted.")
   }
 
+  /// An explicit direction must never fall back to a different meter.
+  static func select(in root: URL, alias: String?, target: SampleTarget?) throws -> Self {
+    guard let target else { return try load(file(in: root, name: alias ?? "default")) }
+    let direction: FlowDirection
+    switch target {
+    case .import: direction = .inbound
+    case .export: direction = .outbound
+    case .load: throw RoutingError.invalidTarget
+    }
+    if let alias {
+      let meter = try load(file(in: root, name: alias))
+      guard meter.direction == direction else { throw SampleError.wrongMeter }
+      return meter
+    }
+    let candidates = try all(in: root).filter { $0.1.direction == direction }
+    guard let first = candidates.first else { throw SampleError.setupRequired }
+    guard candidates.count == 1 else { throw SampleError.wrongMeter }
+    return first.1
+  }
+
   static func load(_ file: URL) throws -> Self {
     guard FileManager.default.fileExists(atPath: file.path) else { throw SampleError.setupRequired }
     let config = try PropertyListDecoder().decode(Self.self, from: Data(contentsOf: file))
@@ -125,18 +135,23 @@ struct OctopusSample: Codable {
     return config
   }
 
-  func report(store: Store) async throws -> GridReport {
+  func report(store: Store, week: GridWeek? = nil) async throws -> GridReport {
     try await GridReport(
-      week: GridWeek(endingOn: dayUTC), readings: store.measurements(),
+      week: week ?? GridWeek(endingOn: dayUTC), readings: store.measurements(),
       source: source, point: point, direction: direction)
   }
 
   /// A backfill fills the week independently of the newer sample cursor.
-  func collect(store: Store, scope: Octopus.Scope, retryAfter401: Bool) async throws {
+  func collect(
+    catalog: PluginCatalog, store: Store, scope: Octopus.Scope, retryAfter401: Bool,
+    week: GridWeek? = nil
+  )
+    async throws
+  {
     let source = try source
     let window: Range<Int64>
     if scope == .week {
-      guard let gaps = try await report(store: store).missingWindow else {
+      guard let gaps = try await report(store: store, week: week).missingWindow else {
         print("All seven days are cached.")
         return
       }
@@ -145,9 +160,11 @@ struct OctopusSample: Codable {
       guard try await store.cursor(for: source) == nil else { return }
       window = dayUTC..<(dayUTC + 86400)
     }
-    let dispatcher = try Dispatcher(catalog: Integrations.catalog(), sink: store, concurrency: 1)
-    let registered = try await Integrations.connectMeter(meter: self, scope: scope, to: dispatcher)
-    try await ManualRequest.run(for: source, budget: store, retryAfter401: retryAfter401) {
+    let dispatcher = try Dispatcher(catalog: catalog, sink: store, concurrency: 1)
+    let registered = try await connectMeter(scope: scope, to: dispatcher)
+    try await ManualRequest.run(
+      for: source, budget: store, cooldown: Self.minimumInterval, retryAfter401: retryAfter401
+    ) {
       try await dispatcher.pull(registered, window: window, resume: scope == .sample)
     }
   }
@@ -172,6 +189,32 @@ struct OctopusSample: Codable {
 }
 
 enum SampleError: Error {
-  case setupRequired, badPaste, badAlias, duplicate, outsideWeek, mismatch, usage,
+  case wrongMeter, setupRequired, badPaste, badAlias, duplicate, outsideWeek, mismatch, usage,
     noTariff
+}
+
+extension OctopusSample {
+  func connectMeter(scope: Octopus.Scope, to dispatcher: Dispatcher) async throws -> Source {
+    let keychain = Keychain(source: try source)
+    let plugin = try Octopus(
+      point: point, direction: direction, scope: scope, mpan: mpan, serial: serial,
+      apiKey: { try await keychain.read() })
+    return try await dispatcher.register(plugin, id: id)
+  }
+}
+
+extension SampleError: CommandFailure {
+  var message: String {
+    switch self {
+    case .wrongMeter: "Select one meter matching the requested direction with --meter NAME."
+    case .usage: "Run gridless octopus --help."
+    case .setupRequired: "Run gridless octopus setup import or gridless octopus setup export first."
+    case .duplicate: "Meter already configured. Run gridless octopus meters."
+    case .badAlias: "Use a short lowercase meter name with digits or hyphens."
+    case .outsideWeek: "Choose a date listed by gridless octopus chart."
+    case .noTariff: "One verified agreement must cover the selected week."
+    case .mismatch: "Supplier direction differs from setup. Review the selected meter."
+    case .badPaste: "Paste only the API key without meter details, spaces or a colon."
+    }
+  }
 }

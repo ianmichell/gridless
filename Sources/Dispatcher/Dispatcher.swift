@@ -47,9 +47,11 @@ public actor Dispatcher {
 
   /// Allow multiple configured instances, never two types claiming the same namespace.
   @discardableResult
-  public func register<P: Plugin>(_ plugin: P, id: UUID) throws -> Source {
-    let source = try Source(P.discriminator, id: id)
-    guard catalog.contains(P.self) else { throw DispatchFailure.unsupported }
+  public func register<P: Plugin>(_ plugin: P, id: UUID, as name: String? = nil) throws -> Source {
+    let source = try Source(name ?? P.discriminator, id: id)
+    guard catalog.contains(P.self, as: source.discriminator) else {
+      throw DispatchFailure.unsupported
+    }
     guard plugins[source] == nil else { throw DispatchFailure.duplicate }
     plugins[source] = plugin
     return source
@@ -67,6 +69,16 @@ public actor Dispatcher {
     try await sink.commit(
       batch.map { Reading(source: source, observation: $0) },
       checkpoint: through.map { Checkpoint(source: source, through: $0) })
+  }
+
+  /// Ingest one instantaneous sample without installing a recurring schedule.
+  public func pollOnce(_ source: Source) async throws -> [Observation] {
+    guard let plugin = plugins[source] as? any PollPlugin else { throw DispatchFailure.unsupported }
+    try begin(source)
+    defer { active.remove(source) }
+    let samples = try await plugin.poll()
+    try await ingest(samples, from: source)
+    return samples
   }
 
   /// Fetch a bounded window. Replay explicitly for late corrections.
@@ -181,5 +193,29 @@ extension Dispatcher {
     try begin(source)
     defer { active.remove(source) }
     return try await plugin.rates(code: code, window: window)
+  }
+}
+
+extension Dispatcher {
+  /// One logical metadata request, including provider-managed session authentication.
+  public func discoverAgreements(_ source: Source) async throws -> TariffHistory {
+    guard let plugin = plugins[source] as? any AgreementDiscoveryPlugin else {
+      throw DispatchFailure.unsupported
+    }
+    try begin(source)
+    defer { active.remove(source) }
+    return try await plugin.discoverAgreements()
+  }
+}
+
+extension Dispatcher {
+  /// A status probe without scheduled polling or persistence.
+  public func heatPumpStatus(_ source: Source, account: String) async throws -> [HeatPumpSnapshot] {
+    guard let plugin = plugins[source] as? any HeatPumpStatusPlugin else {
+      throw DispatchFailure.unsupported
+    }
+    try begin(source)
+    defer { active.remove(source) }
+    return try await plugin.heatPumpStatus(account: account)
   }
 }

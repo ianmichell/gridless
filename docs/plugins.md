@@ -1,8 +1,8 @@
 # Provider plugins and the canonical model
 
-GridLess uses SwiftPM targets registered at build time. Use `swift run gridless plugins` to inspect
+GridLess combines built-in SwiftPM adapters with installed executables. Use `swift run gridless plugins` to inspect
 the host catalog without starting a network request. A plugin implements one or more protocols
-from PluginAPI. Only the executable imports both concrete plugins.
+from PluginAPI. Only the composition root selects both built-in adapters.
 
 ## Dependencies
 
@@ -10,8 +10,9 @@ Arrows mean imports. The host is the composition root.
 
 ```text
 Host → Dispatcher → PluginAPI → GridLessCore
-Host → OctopusPlugin → PluginAPI
-Host → TeslaPlugin   → PluginAPI
+Host → CommandAPI → Dispatcher + GridLessStorage
+Host → OctopusCommands → OctopusPlugin → PluginAPI
+Host → TeslaCommands → TeslaPlugin → PluginAPI
 Host → GridLessStorage → Dispatcher (Ingestion) + GridLessCore
 CloudKitAdapter → GridLessCore
 ```
@@ -20,6 +21,41 @@ GridLessCore imports no GridLess module. PluginAPI defines capabilities and requ
 The dispatcher receives registered instances and an ingestion interface from the host. Neither
 the dispatcher nor a plugin imports a concrete peer. Analytics consumes canonical observations.
 A new feed for existing quantities needs a plugin, tests and host registration only.
+
+## Command routing
+
+The host owns init, backup, help and discovery. A CommandPlugin advertises commands
+and supported sample targets. The registry validates `gridless <plugin> sample <target>`
+and passes a typed target to the adapter. Use `context.invoke` for delegation.
+Repeated invocations on the active call stack and depth beyond 16 are rejected.
+Transport plugins do not import their peers. A future TUI can reuse this registry.
+Current command output is terminal-oriented.
+
+## Local executable plugins
+
+Install only trusted code. A child process runs with your user permissions, including
+potential network and file access. There is no sandbox or automatic download.
+Put a directory named `example.gridless` in
+`~/Library/Application Support/GridLess/Plugins/` with an executable `run`
+and this `plugin.json` manifest. Either targets or analysis can be omitted.
+
+```json
+{"version":1,"name":"example","targets":["import","export"],"analysis":["forecast"]}
+```
+
+Discovery reads metadata at startup. Names must be unique. Remove the directory to
+uninstall. Keep source identity files outside the bundle intact when upgrading.
+
+- `gridless example sample import` invokes `run sample import`. Return a JSON array of
+  1–512 canonical Observation values on stdout. The dispatcher validates provenance
+  and commits the batch. Export requires outbound observations, import and load inbound.
+- `gridless example forecast 2026-01-01` invokes `run forecast 2026-01-01`. The host
+  supplies a JSON array of canonical Reading values across **all sources** starting
+  on that UTC day via stdin. Use a local model. Return one JSON string on stdout.
+  Analysis does not write derived results to the ledger.
+- Exit zero on success. Output must fit within 1 MiB. The host provides no credentials.
+  Only PATH is supplied in the environment. See Tests/CommandTests/RoutingTests.swift
+  for a runnable fixture. The GitHub distribution index is planned separately.
 
 ## Identity and provenance
 
@@ -86,7 +122,7 @@ An instantaneous 2 kW sample alone cannot establish that energy. Preserve flow d
 2. Declare a unique discriminator and adopt PullPlugin, PollPlugin or WatchPlugin. Return
    validated Observation values. For a new connection, register an instance with its persistent
    UUID through Dispatcher.register. The host supplies that UUID.
-3. Add the type to the catalog in Sources/gridless/Integrations.swift. Add a dedicated test target with
+3. Implement a CommandPlugin companion. Register the companion in Sources/gridless/Integrations.swift. Add a dedicated test target with
    synthetic transport fixtures. Check malformed payloads, cancellation and unit conversions.
 4. Run make check and swift run gridless plugins. See Tests/DispatcherTests for a synthetic feed.
 

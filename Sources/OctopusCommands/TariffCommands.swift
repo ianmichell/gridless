@@ -1,3 +1,4 @@
+import CommandAPI
 import Dispatcher
 import Foundation
 import GridLessCore
@@ -5,17 +6,25 @@ import GridLessStorage
 
 extension OctopusSample {
   /// Only explicit refresh operations use the network.
-  func tariffs(store: Store, operation: String?) async throws {
+  func tariffs(catalog: PluginCatalog, store: Store, operation: String?) async throws {
     let source = try source
     let week = try GridWeek(endingOn: dayUTC)
     let now = Int64(Date.now.timeIntervalSince1970)
     if let operation {
-      let dispatcher = try Dispatcher(catalog: Integrations.catalog(), sink: store, concurrency: 1)
-      let registered = try await Integrations.connectMeter(
-        meter: self, scope: .sample, to: dispatcher)
-      if operation == "account" {
-        let account = try Self.prompt("Octopus account number (A-…, hidden): ")
-        let result = try await ManualRequest.run(for: source, budget: store) {
+      let dispatcher = try Dispatcher(catalog: catalog, sink: store, concurrency: 1)
+      let registered = try await connectMeter(scope: .sample, to: dispatcher)
+      if operation == "discover" {
+        let result = try await ManualRequest.run(
+          for: source, budget: store, cooldown: Self.minimumInterval
+        ) {
+          try await dispatcher.discoverAgreements(registered)
+        }
+        try await store.saveHistory(result, for: source, at: now)
+      } else if operation == "account" {
+        let account = try Terminal.prompt("Octopus account number (A-…, hidden): ")
+        let result = try await ManualRequest.run(
+          for: source, budget: store, cooldown: Self.minimumInterval
+        ) {
           try await dispatcher.agreements(registered, account: account)
         }
         try await store.saveHistory(result, for: source, at: now)
@@ -26,9 +35,16 @@ extension OctopusSample {
         }
         let matches = history.agreements.filter { $0.covers(week.window) }
         guard matches.count == 1, let agreement = matches.first else { throw SampleError.noTariff }
-        let prices = try await ManualRequest.run(for: source, budget: store) {
+        let prices = try await ManualRequest.run(
+          for: source, budget: store, cooldown: Self.minimumInterval
+        ) {
           try await dispatcher.rates(
             registered, code: agreement.code, window: week.window)
+        }
+        guard !prices.isEmpty else {
+          print(
+            "No published standard unit prices returned for this week. Cached prices unchanged.")
+          return
         }
         try await store.saveRates(prices, for: source, at: now)
       }

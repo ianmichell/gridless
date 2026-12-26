@@ -64,3 +64,29 @@ func ukWeekIncludesClockChange(_ day: String, _ expected: Int) throws {
   #expect(history.publishedRate(at: 0, prices: [split]) == nil)
   #expect(history.publishedRate(at: 0, prices: [early, split]) == nil)
 }
+
+@Test(arguments: ["2026-04-05", "2026-11-01", "2026-08-21"])
+func previousWeekStopsAtFirstMissingSlotEvenAcrossClockChanges(_ label: String) throws {
+  let anchor = try GridWeek.anchor(label)
+  let week = try GridWeek(endingOn: anchor)
+  let prior = try week.previous()
+  #expect(prior.window.upperBound == week.window.lowerBound)
+  let point = try MeasurementPoint(device: Device(id: UUID(), category: "meter"), channel: "grid")
+  let source = try Source("demo", id: UUID())
+  func next(_ rows: [Reading]) throws -> Range<Int64> {
+    try GridReport.nextIncompleteWeek(
+      endingOn: anchor, readings: rows, source: source, point: point, direction: .inbound
+    ).window
+  }
+  var rows = try stride(from: prior.window.lowerBound, to: week.window.upperBound, by: 1800).map {
+    try Reading(
+      source: source,
+      observation: Observation(
+        point: point, direction: .inbound, startUTC: $0, quantity: .energy(wh: 0, seconds: 1800)))
+  }
+  #expect(try next(rows).upperBound == prior.window.lowerBound)
+  rows.removeFirst()
+  #expect(try next(rows) == prior.window)
+  rows.removeLast()
+  #expect(try next(rows) == week.window)
+}

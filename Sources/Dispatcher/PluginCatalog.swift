@@ -12,8 +12,14 @@ public struct PluginCatalog: Sendable {
     }
   }
 
-  func contains(_ plugin: any Plugin.Type) -> Bool {
-    types[plugin.discriminator] == plugin
+  /// Bind a runtime adapter to its installed manifest identity.
+  public mutating func register(_ plugin: any Plugin.Type, as name: String) throws {
+    guard types[name] == nil else { throw DispatchFailure.duplicate }
+    types[name] = plugin
+  }
+
+  func contains(_ plugin: any Plugin.Type, as name: String) -> Bool {
+    types[name] == plugin
   }
 
   /// Supported operations by stable plugin name.
@@ -24,6 +30,7 @@ public struct PluginCatalog: Sendable {
       if plugin is any PollPlugin.Type { operations.append("poll") }
       if plugin is any WatchPlugin.Type { operations.append("watch") }
       if plugin is any TariffPlugin.Type { operations.append("tariffs") }
+      if plugin is any HeatPumpStatusPlugin.Type { operations.append("heat-pump-status") }
       return operations
     }
   }

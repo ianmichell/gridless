@@ -6,7 +6,15 @@ GridLess is a local-first home energy project for Apple Silicon Macs, written in
 
 ## Status
 
-Swift 6 package for macOS 14+. Run `swift run gridless plugins` to list integrations offline. The CLI supports database setup, backups and [named meters, weekly charts, half-hour inspection and tariff history](docs/octopus.md). See the [roadmap](ROADMAP.md).
+Swift 6 package for macOS 14+. Run `swift run gridless plugins` to list integrations offline. The CLI supports database setup, backups and [named meters, weekly charts, half-hour inspection and tariff history](docs/octopus.md). See the [API capability guide](docs/octopus-capabilities.md) and [roadmap](ROADMAP.md).
+
+## Commands
+
+Use `gridless <plugin> <command> [arguments]` and `gridless <plugin> --help`.
+Sampling takes an explicit target. Use `octopus sample import`, `octopus sample export`
+or `tesla sample load`. Tesla setup accepts a manually supplied EU site ID and read-only
+token in hidden prompts. It has no automatic token refresh.
+See [local executable plugins](docs/plugins.md) for third-party feeds and analysis.
 
 ## First live test
 
@@ -14,9 +22,9 @@ From this checkout, build once and keep using the same executable for Keychain a
 
 ```sh
 swift build -c release
-.build/release/gridless setup octopus
-.build/release/gridless sample octopus
-.build/release/gridless summary
+.build/release/gridless octopus setup import
+.build/release/gridless octopus sample import
+.build/release/gridless octopus summary
 ```
 
 Setup prompts in Terminal for the 13-digit **import** MPAN, meter serial and API key.
@@ -24,23 +32,23 @@ All input is hidden. The key goes into the login Keychain. The MPAN, serial, ran
 alias and sample date stay in ~/Library/Application Support/GridLess/Octopus.plist.
 Setup makes no HTTP calls. Repeating it for the same meter replaces the key.
 
-In this first test, only `sample octopus` contacts the provider. It asks once for the UTC calendar day three
+In this first test, only `octopus sample import` contacts the provider. It asks once for the UTC calendar day three
 dates before setup. The limit is 48 half-hours and one page. A UK summer day starts at a
 different UTC time, so this is a test window rather than a local billing day.
 A successful response, including an incomplete or empty day, is cached. Repeating the command
 then uses local data. The summary reports observed kWh and coverage. It never queries Tesla.
 
-A failed attempt has a 15-minute local cooldown. There is no automatic retry. If the provider
+Manual Octopus reads have a five-second local cooldown per source. A 429 without a usable retry time pauses reads for 15 minutes. There is no automatic retry. If the provider
 reports a rate limit, respect its longer waiting period before attempting another request.
-The separate `backfill` command is limited to the sample week. No background collection is enabled.
+Each `octopus backfill --previous` request covers at most one earlier week. No background collection is enabled.
 
 
 ## After the first sample
 
 ```sh
-.build/release/gridless inspect
-.build/release/gridless backfill
-.build/release/gridless chart
+.build/release/gridless octopus inspect
+.build/release/gridless octopus backfill
+.build/release/gridless octopus chart
 ```
 
 Inspect and chart work offline. Backfill requests up to seven UK days in one page if
@@ -108,12 +116,12 @@ GridLess is licensed under the [Apache License, Version 2.0](LICENSE).
 
 ## Troubleshooting HTTP 401
 
-Run `.build/release/gridless check octopus` and paste a manually selected API key at the
+Run `.build/release/gridless octopus check` and paste a manually selected API key at the
 hidden prompt. This compares locally and asks before replacing a different Keychain value.
 It does not contact Octopus or change the sample cooldown. Matching values cannot confirm
 that the key is active or belongs to the configured meter.
 
 Only after confirming a 401 and correcting the key, use
-`.build/release/gridless sample octopus --retry-after-401` for one immediate manual retry.
+`.build/release/gridless octopus sample import --retry-after-401` for one immediate manual retry.
 Earlier builds stored only a deadline, so the flag relies on your confirmation for that
 first legacy attempt. Never use it after a rate limit.

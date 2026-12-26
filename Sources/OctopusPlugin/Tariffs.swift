@@ -21,7 +21,7 @@ private struct Account: Decodable {
   let properties: [Property]
 }
 
-private func tariffDecoder() -> JSONDecoder {
+func tariffDecoder() -> JSONDecoder {
   let decoder = JSONDecoder()
   decoder.keyDecodingStrategy = .convertFromSnakeCase
   decoder.dateDecodingStrategy = .custom { input in
@@ -92,7 +92,7 @@ extension Octopus: TariffPlugin {
       .init(name: "page_size", value: "340"),
     ])
     let page = try tariffDecoder().decode(Page.self, from: await fetch(URLRequest(url: url)))
-    guard page.next == nil, !page.results.isEmpty else { throw ProviderError.invalidPage }
+    guard page.next == nil else { throw ProviderError.invalidPage }
     return try page.results.map {
       try TariffPeriod(
         code: code, start: $0.validFrom, end: $0.validTo, pencePerKWh: $0.valueIncVat)
