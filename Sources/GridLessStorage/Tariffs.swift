@@ -20,7 +20,7 @@ extension Store {
     try snapshot(source: source, type: "tariff.rates") ?? []
   }
 
-  private func stream(_ source: Source, _ type: String) -> String {
+  func stream(_ source: Source, _ type: String) -> String {
     [source.discriminator, source.id.uuidString, type].joined(separator: ":")
   }
 

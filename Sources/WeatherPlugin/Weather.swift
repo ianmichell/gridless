@@ -1,4 +1,5 @@
 import Foundation
+import GridLessCore
 import GridLessHTTP
 import PluginAPI
 
@@ -97,5 +98,18 @@ public struct Weather: Plugin {
       time: Date(timeIntervalSince1970: Double(now.time)), temperature: now.temperature2m,
       humidity: now.relativeHumidity2m, code: now.weatherCode, wind: now.windSpeed10m,
       low: low, high: high, daylight: now.isDay == 1)
+  }
+}
+
+extension Weather.Report {
+  /// Current model output is an estimate, never a physical outdoor sensor or a future forecast.
+  public func outdoorTemperature(deviceID: UUID) throws -> Observation {
+    guard temperature >= -273.15, let stamp = Int64(exactly: time.timeIntervalSince1970) else {
+      throw ProviderError.invalidPage
+    }
+    return try Observation(
+      point: MeasurementPoint(
+        device: Device(id: deviceID, category: "weather"), channel: "outdoor-air"),
+      startUTC: stamp, quantity: Quantity(.temperature, value: temperature), origin: .estimated)
   }
 }

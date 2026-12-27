@@ -30,6 +30,16 @@ extension Store {
     try snapshot(source: source, type: "heating.status") ?? []
   }
 
+  /// Retain the individual sensor timestamps when replaying recent status reports.
+  public func recentHeating(for source: Source, limit: Int = 256) throws -> [HeatPumpSnapshot] {
+    guard (1...1024).contains(limit) else { throw DataError.invalidReading }
+    return try connection.events(
+      "WHERE stream=? ORDER BY version DESC LIMIT ?",
+      [stream(source, "heating.status"), String(limit)]
+    )
+    .flatMap { try JSONDecoder().decode([HeatPumpSnapshot].self, from: $0.payload) }
+  }
+
   public func sessions(for source: Source) throws -> [FlexEvent] {
     try snapshot(source: source, type: "flex.sessions") ?? []
   }

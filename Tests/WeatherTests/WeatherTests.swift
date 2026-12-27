@@ -26,5 +26,9 @@ import WeatherPlugin
   let result = try await api.current(at: place)
   #expect(result.low == -1)
   #expect(result.temperature == 5.5)
+  let observation = try result.outdoorTemperature(deviceID: UUID())
+  #expect(observation.origin == .estimated)
+  #expect(observation.startUTC == 100)
+  #expect(observation.quantity.unit == "°C")
   #expect(result.time.timeIntervalSince1970 == 100)
 }
