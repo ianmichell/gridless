@@ -3,6 +3,7 @@ import Dispatcher
 import Foundation
 import GridLessStorage
 import OctopusCommands
+import TeslaCommands
 import WeatherPlugin
 
 /// Composition root for optional data sources. Screens never handle API keys.
@@ -11,6 +12,14 @@ enum HomeFeeds {
     URL.applicationSupportDirectory.appendingPathComponent("GridLess")
   }
   static var database: URL { directory.appendingPathComponent("GridLess.sqlite") }
+
+  static let siteProvider = TeslaCommands.provider.discriminator
+
+  static func sampleSite() async throws {
+    let commands = try CommandRegistry([TeslaCommands.self])
+    try await commands.run(
+      [siteProvider, "sample", "live"], root: directory, db: database, interactiveOutput: false)
+  }
 
   enum Feed: String {
     case power = "Grid demand"

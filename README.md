@@ -31,9 +31,27 @@ The free endpoint is for non-commercial use.
 
 Use `gridless <plugin> <command> [arguments]` and `gridless <plugin> --help`.
 Sampling takes an explicit target. Use `octopus sample import`, `octopus sample export`
-or `tesla sample load`. Tesla setup accepts a manually supplied EU site ID and read-only
+or `tesla sample live` (use `tesla sample load` for household demand alone). Tesla setup accepts a manually supplied EU site ID and read-only
 token in hidden prompts. It has no automatic token refresh.
 See [local executable plugins](docs/plugins.md) for third-party feeds and analysis.
+
+## Tesla energy site
+
+Run `.build/release/gridless tesla setup` after building the release CLI. Enter the EU
+energy site ID and a read-only Fleet API access token at the hidden prompts. The token
+goes into Keychain. Repeat setup for the same site when the token expires.
+
+Choose **Devices → Read site** or run `.build/release/gridless tesla sample live`.
+Both request one [site snapshot](https://developer.tesla.com/docs/fleet-api/endpoints/energy)
+through the dispatcher with a shared 15-minute cooldown. Check [Fleet API billing](https://developer.tesla.com/docs/fleet-api/billing-and-limits)
+before use. There is no vehicle wake, device command or automatic Tesla polling.
+After a CLI read, reload the app with ⌘R. Site power appears on Overview after the
+first saved reading. The dashboard currently also requires verified meter history.
+
+Power bars scale to the largest displayed magnitude. Battery percentage uses a fixed
+0–100% scale. Positive site grid power means import and positive battery power means
+discharge. Missing channels retain their own last reading and timestamp. Never add
+the site grid estimate to the supplier meter totals.
 
 ## First live test
 

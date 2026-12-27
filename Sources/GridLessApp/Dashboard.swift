@@ -103,7 +103,9 @@ struct Dashboard: View {
                   flow = kind
                   page = .electricity
                 }, customise: { customising = true })
-            case .devices: DeviceList(data: data, go: { page = $0 })
+            case .devices:
+              SiteCard(data: data, model: model).panel()
+              DeviceList(data: data, go: { page = $0 })
             case .electricity:
               Electricity(
                 data: data, height: geo.size.height, date: $date, period: $period, flow: $flow)

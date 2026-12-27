@@ -28,6 +28,19 @@ public enum ManualRequest {
     }
   }
 
+  /// Run manual reads sharing a source budget in order. Stop on cancellation or failure.
+  public static func series<Item: Sendable>(
+    _ items: [Item], isolation: isolated (any Actor)? = #isolation,
+    pause: @Sendable () async throws -> Void = { try await Task.sleep(for: .seconds(6)) },
+    read: (Item) async throws -> Void
+  ) async throws {
+    for (index, item) in items.enumerated() {
+      if index > 0 { try await pause() }
+      try Task.checkCancellation()
+      try await read(item)
+    }
+  }
+
   /// Serial weekly pages. The caller returns false on gaps. Errors end the batch immediately.
   public static func weeklyBatch(
     count: Int,

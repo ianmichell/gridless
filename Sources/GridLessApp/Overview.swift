@@ -3,10 +3,11 @@ import SwiftUI
 
 /// Card identity is persisted independently of placement or the names of devices.
 enum HomeCard: String, Identifiable, CaseIterable {
-  case grid, climate, usage, weather, devices, prices
+  case grid, climate, site, usage, weather, devices, prices
   var id: Self { self }
   var title: String {
     switch self {
+    case .site: "Site power"
     case .grid: "Grid connection"
     case .climate: "Heating"
     case .usage: "Electricity trend"
@@ -27,7 +28,9 @@ struct Overview: View {
   @State private var trend: Flow = .incoming
 
   var body: some View {
-    let active = HomeCard.allCases.filter { !model.hidden.contains($0.rawValue) }
+    let active = HomeCard.allCases.filter {
+      !model.hidden.contains($0.rawValue) && ($0 != .site || !data.siteRows.isEmpty)
+    }
     let extra = min(110, max(0, height - 925) * 0.24)
     VStack(spacing: 16) {
       if active.isEmpty {
@@ -55,6 +58,7 @@ struct Overview: View {
   @ViewBuilder private func card(_ item: HomeCard) -> some View {
     Group {
       switch item {
+      case .site: SiteCard(data: data, model: model)
       case .grid:
         VStack(alignment: .leading, spacing: 6) {
           CardHeader(title: item.title, icon: "bolt.fill", tint: Palette.mint) { go(.electricity) }

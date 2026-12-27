@@ -15,11 +15,12 @@ let package = Package(
       name: "GridLessApp",
       dependencies: [
         "GridLessStorage", "GridLessCore", "WeatherPlugin", "Dispatcher", "CommandAPI",
-        "OctopusCommands",
+        "OctopusCommands", "TeslaCommands",
       ]),
     .testTarget(name: "WeatherTests", dependencies: ["WeatherPlugin", "PluginAPI"]),
     .testTarget(
-      name: "DashboardTests", dependencies: ["GridLessApp", "GridLessStorage", "GridLessCore"]),
+      name: "DashboardTests",
+      dependencies: ["GridLessApp", "GridLessStorage", "GridLessCore", "TeslaPlugin", "Dispatcher"]),
     .target(name: "GridLessCore", dependencies: []),
     .target(name: "PluginAPI", dependencies: ["GridLessCore"]),
     .target(name: "Dispatcher", dependencies: ["PluginAPI", "GridLessCore"]),

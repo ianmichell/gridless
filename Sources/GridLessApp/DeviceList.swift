@@ -32,7 +32,7 @@ extension DashboardData {
           id: flow.rawValue, name: "Meter · " + flow.rawValue, value: day[flow].amount + " kWh",
           time: latest.uk("d MMM yyyy"), section: .electricity))
     }
-    for reading in additional {
+    for reading in additional where !reading.isSiteChannel {
       let sample = reading.observation
       rows.append(
         DeviceItem(

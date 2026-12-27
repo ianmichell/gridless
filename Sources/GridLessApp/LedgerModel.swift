@@ -64,12 +64,11 @@ final class LedgerModel {
     defer { updating = false }
     var feed = HomeFeeds.Feed.power
     do {
-      try await HomeFeeds.refresh(feed)
-      await reload()
-      try await Task.sleep(for: .seconds(6))
-      feed = .heating
-      try await HomeFeeds.refresh(feed)
-      await reload()
+      try await ManualRequest.series([HomeFeeds.Feed.power, .heating]) { next in
+        feed = next
+        try await HomeFeeds.refresh(next)
+        await reload()
+      }
       if !hidden.contains("weather") { await updateWeather() }
     } catch is CancellationError { return } catch let cooldown as ManualRequest.CoolingDown {
       feedMessage =

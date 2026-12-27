@@ -93,3 +93,12 @@ replacement values. Dated export weeks preserve partial coverage while moving ba
   requiring a verified electricity history. Keep physical controls disabled.
 - Evaluate local prediction plugins against historical holdout periods. Present
   forecasts separately from observations. Defer conversational access and automation.
+
+## Energy site telemetry
+
+- Implemented manual site snapshots through the dispatcher and a dashboard card
+  for home, solar, grid, battery power and charge level. Tested with fixtures.
+- Validate timestamps and flow directions against the Tesla app before relying
+  on household results. No automated Tesla reads yet.
+- Later, add a collapsible icon sidebar, discuss near-real-time cadence, and
+  evaluate unusual usage notifications against a local household baseline.

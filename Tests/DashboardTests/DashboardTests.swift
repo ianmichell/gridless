@@ -1,6 +1,8 @@
+import Dispatcher
 import Foundation
 import GridLessCore
 import GridLessStorage
+import TeslaPlugin
 import Testing
 
 @testable import GridLessApp
@@ -82,4 +84,43 @@ import Testing
   #expect(data.adjacent(data.latest, period: .year, step: 1) == nil)
   #expect(data.adjacent(data.earliest, period: .month, step: -1) == nil)
   #expect(data.adjacent(spring, period: .year, step: -1) == data.earliest)
+}
+
+@Test func sitePollReplaysWithoutChangingMeterTotals() async throws {
+  let file = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+  defer { try? FileManager.default.removeItem(at: file) }
+  let store = try Store(at: file)
+  let source = try Source("meter", id: UUID())
+  let meter = try MeasurementPoint(device: Device(id: UUID(), category: "meter"), channel: "grid")
+  let stamp = try GridWeek.anchor("2025-02-03")
+  try await store.commit([
+    Reading(
+      source: source,
+      observation: Observation(
+        point: meter, direction: .inbound, startUTC: stamp,
+        quantity: .energy(wh: 400, seconds: 1800)))
+  ])
+  let agreement = try TariffAgreement(code: "TEST", start: .distantPast, end: nil)
+  try await store.saveHistory(
+    TariffHistory(direction: .inbound, agreements: [agreement]), for: source, at: stamp)
+  let id = UUID()
+  let plugin = try Tesla(
+    point: MeasurementPoint(device: Device(id: id, category: "distribution"), channel: "load"),
+    site: 42, token: { "fake" },
+    fetch: { _ in
+      Data(
+        #"{"response":{"timestamp":"2025-02-03T00:00:00Z","load_power":1300,"grid_power":800,"battery_power":500,"solar_power":0,"percentage_charged":33}}"#
+          .utf8)
+    })
+  let dispatcher = try Dispatcher(catalog: PluginCatalog([Tesla.self]), sink: store, concurrency: 1)
+  let site = try await dispatcher.register(plugin, id: id)
+  for _ in 0..<2 { _ = try await dispatcher.pollOnce(site) }
+  let data = try await DashboardData.load(from: file)
+  #expect(data.siteRows.count == 5)
+  #expect(
+    data.siteRows.filter { $0.observation.point.channel == "battery" }.map {
+      $0.observation.quantity.value
+    }.sorted() == [33, 500])
+  #expect(data.demand == nil)
+  #expect(data.total(data.interval(data.latest, period: .day)).incoming.kWh == 0.4)
 }

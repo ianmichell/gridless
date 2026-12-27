@@ -7,16 +7,19 @@ import PluginAPI
 public struct Tesla: PollPlugin {
   public static let discriminator = "tesla"
   private let point: MeasurementPoint
+  private let loadOnly: Bool
   private let site: UInt64
   private let token: @Sendable () async throws -> String
   private let fetch: HTTPClient.Fetch
 
   public init(
-    point: MeasurementPoint, site: UInt64, token: @escaping @Sendable () async throws -> String,
+    point: MeasurementPoint, site: UInt64, loadOnly: Bool = false,
+    token: @escaping @Sendable () async throws -> String,
     fetch: @escaping HTTPClient.Fetch = HTTPClient().fetch
   ) {
     self.point = point
     self.site = site
+    self.loadOnly = loadOnly
     self.token = token
     self.fetch = fetch
   }
@@ -25,10 +28,18 @@ public struct Tesla: PollPlugin {
     struct Payload: Decodable {
       enum CodingKeys: String, CodingKey {
         case timestamp
+        case solar = "solar_power"
+        case grid = "grid_power"
+        case battery = "battery_power"
+        case charge = "percentage_charged"
         case loadPower = "load_power"
       }
       let timestamp: String
-      let loadPower: Double
+      let loadPower: Double?
+      let solar: Double?
+      let grid: Double?
+      let battery: Double?
+      let charge: Double?
     }
     let response: Payload
   }
@@ -46,7 +57,7 @@ public struct Tesla: PollPlugin {
     return try await fetch(request)
   }
 
-  /// Read instantaneous site load in watts. Never infer energy from a single sample.
+  /// Read one site snapshot. Missing channels are never filled with zero. Never infer energy from a single sample.
   public func poll() async throws -> [Observation] {
     let payload = try JSONDecoder().decode(Status.self, from: await siteStatus()).response
     let parser = ISO8601DateFormatter()
@@ -55,11 +66,30 @@ public struct Tesla: PollPlugin {
       let time = parser.date(from: payload.timestamp)
         ?? ISO8601DateFormatter().date(from: payload.timestamp)
     else { throw ProviderError.invalidPage }
-    return [
-      try Observation(
-        point: point, direction: .inbound,
-        startUTC: Int64(time.timeIntervalSince1970.rounded(.down)),
-        quantity: .power(watts: payload.loadPower))
-    ]
+    let stamp = Int64(time.timeIntervalSince1970.rounded(.down))
+    var rows = [Observation]()
+    if let load = payload.loadPower {
+      rows.append(
+        try Observation(
+          point: point, direction: .inbound, startUTC: stamp, quantity: .power(watts: load)))
+    }
+    if !loadOnly {
+      // Keep a stable logical site device. Do not invent individual inverter or pack IDs.
+      func append(_ channel: String, _ value: Double?, charge: Bool = false) throws {
+        guard let value else { return }
+        let location = try MeasurementPoint(device: point.device, channel: channel)
+        rows.append(
+          try Observation(
+            point: location, direction: charge ? nil : .net,
+            startUTC: stamp,
+            quantity: charge ? Quantity(.stateOfCharge, value: value) : .power(watts: value)))
+      }
+      try append("solar", payload.solar)
+      try append("site-grid", payload.grid)
+      try append("battery", payload.battery)
+      try append("battery", payload.charge, charge: true)
+    }
+    guard !rows.isEmpty else { throw ProviderError.invalidPage }
+    return rows
   }
 }
