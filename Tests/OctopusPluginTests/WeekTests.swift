@@ -71,11 +71,13 @@ import Testing
       return Data(
         """
         {"next":null,"results":[{"valid_from":"1970-01-01T00:00:00Z",
-         "valid_to":"1970-01-02T00:00:00Z","value_inc_vat":7.1234}]}
+         "valid_to":"1970-01-02T00:00:00Z","value_exc_vat":6.7842,"value_inc_vat":7.1234}]}
         """.utf8)
     })
   let prices = try await plugin.rates(code: "E-1R-DEMO-01-A", window: 0..<86400)
   #expect(prices.first?.pencePerKWh == Decimal(string: "7.1234"))
+  #expect(prices.first?.excludingVATPencePerKWh == Decimal(string: "6.7842"))
+  #expect(prices.first?.vatPencePerKWh == Decimal(string: "0.3392"))
 }
 
 @Test func emptyPriceSeriesIsDifferentFromZeroPenceOrAnIncompletePage() async throws {

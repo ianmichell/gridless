@@ -61,3 +61,22 @@ Bounded history runs up to four weekly pages. Export pairing, export sampling, p
 Campaign participation and offline session records have fixture tests.
 Complete the [physical checks](docs/octopus.md#physical-checks) before bulk history.
 No automatic reward estimates or equipment commands.
+
+## Price reconciliation
+
+- [x] Preserve published VAT-exclusive and VAT-inclusive unit rates by effective interval.
+  Older gross-only snapshots retain unknown VAT. Equal amounts alone do not establish tax status.
+- [ ] Import dated daily standing charges and explicit tax treatment from supplier evidence.
+  Separate export credits, EV dispatch adjustments, promotional credits and billed VAT.
+- [ ] Verify supplier rounding and aggregation against a statement spanning a price change.
+  Keep original meter precision and reconcile energy, net charges, VAT and total independently.
+  See [Octopus REST billing notes](https://docs.oegb-kraken.energy/rest/guides/endpoints/).
+
+## Household sharing backlog
+
+- [ ] Prototype [CloudKit sharing](https://developer.apple.com/documentation/cloudkit/sharing-cloudkit-data-with-other-icloud-users)
+  with a private CKShare invitation to another Apple Account. Default to read-only access
+  to selected household readings, tariff history and cost summaries. Keep provider credentials,
+  meter identifiers and device configuration private. One collector owns ingestion.
+- [ ] Verify invitation acceptance, offline catch-up, revocation and local cache handling
+  with two separate accounts. Keep iCloud Drive backups independent of live sharing.

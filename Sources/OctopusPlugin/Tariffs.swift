@@ -75,6 +75,7 @@ extension Octopus: TariffPlugin {
         let validFrom: Date
         let validTo: Date?
         let valueIncVat: Decimal
+        let valueExcVat: Decimal?
       }
       let next: String?
       let results: [Price]
@@ -102,7 +103,8 @@ extension Octopus: TariffPlugin {
     guard page.next == nil else { throw ProviderError.invalidPage }
     return try page.results.map {
       try TariffPeriod(
-        code: code, start: $0.validFrom, end: $0.validTo, pencePerKWh: $0.valueIncVat)
+        code: code, start: $0.validFrom, end: $0.validTo, pencePerKWh: $0.valueIncVat,
+        excludingVATPencePerKWh: $0.valueExcVat)
     }.sorted { $0.start < $1.start }
   }
 }

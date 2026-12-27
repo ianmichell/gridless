@@ -69,11 +69,13 @@ extension OctopusSample {
       let rates = try await store.band(band, for: source)
       guard !rates.isEmpty else { continue }
       print(
-        "Published \(band.rawValue) rates including VAT · p/kWh · excludes standing charges and smart overrides"
+        "Published \(band.rawValue) rates · p/kWh · excludes standing charges and smart overrides"
       )
       for rate in rates {
+        let net = rate.excludingVATPencePerKWh.map { String(describing: $0) } ?? "unknown"
+        let vat = rate.vatPencePerKWh.map { String(describing: $0) } ?? "unknown"
         print(
-          "\(rate.code)  \(rate.start.ISO8601Format()) – \(rate.end?.ISO8601Format() ?? "open")  \(rate.pencePerKWh)"
+          "\(rate.code)  \(rate.start.ISO8601Format()) – \(rate.end?.ISO8601Format() ?? "open")  excl VAT \(net) · VAT \(vat) · incl VAT \(rate.pencePerKWh)"
         )
       }
     }
