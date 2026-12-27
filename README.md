@@ -24,6 +24,11 @@ Published rates are a midnight snapshot for the displayed meter day, not a bill.
 Weather is optional. Town searches send the town name to [Open-Meteo](https://open-meteo.com/).
 The selected town stays in Application Support. The visible card requests weather using
 rounded coordinates, caching successful forecasts in memory for 15 minutes.
+The current outdoor temperature is saved as an estimate in the local ledger,
+without place names or coordinates. Heating shows recent household or direct
+pump power with the latest preceding zone reports and outside temperature
+within 15 minutes. Hover over temperatures for timestamps. Future forecasts
+are excluded. A dedicated outdoor sensor takes precedence when available.
 Weather data by [Open-Meteo](https://open-meteo.com/) under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
 The free endpoint is for non-commercial use.
 
@@ -51,6 +56,7 @@ If several are returned, choose its list number. Reconnecting preserves the exis
 
 The client secret is used in memory during setup only. The user session is stored in
 Keychain and renewed on demand. Run setup again if authorisation expires or is revoked.
+Run `.build/release/gridless tesla check` for an offline Keychain check.
 Existing manual tokens still work until reconnected. No access token or site ID is
 needed at the prompt.
 
@@ -65,6 +71,27 @@ Power bars scale to the largest displayed magnitude. Battery percentage uses a f
 0–100% scale. Positive site grid power means import and positive battery power means
 discharge. Missing channels retain their own last reading and timestamp. Never add
 the site grid estimate to the supplier meter totals.
+
+### Compare a site day with the meter
+
+After the first site sample, choose **Devices → Import site history** and a completed
+UK date. Alternatively run `.build/release/gridless tesla history YYYY-MM-DD` and
+reload with ⌘R. The plugin requests one day from Tesla's calendar history endpoint.
+The ledger stores each five-minute bucket as reported in Wh. The site chart
+shows Wh at that resolution. The dashboard computes kWh totals only for complete
+channels (276, 288 or 300 slots depending on UK clock changes). Home supply components and site totals can overlap. GridLess never adds these
+to supplier energy or fills missing meter slots. The comparison requires complete
+meter import coverage. Use the recorded day picker to revisit imports offline.
+
+### Local request budget
+
+`.build/release/gridless tesla budget` shows the local UTC month's site read attempts.
+Append a whole number to change the monthly cap (zero pauses site reads). The initial
+cap is 3,000, just above the 2,976 reads possible in 31 days at 15-minute intervals.
+Both sample and history requests count, including failed attempts. Rejected requests
+do not count. Changing the limit preserves usage. The counter starts with this version
+and covers one local ledger. It cannot track other installations, login, discovery,
+token renewal or Tesla's billing rules. Keep a separate spending limit in Tesla's portal.
 
 ## First live test
 
@@ -175,3 +202,13 @@ Only after confirming a 401 and correcting the key, use
 `.build/release/gridless octopus sample import --retry-after-401` for one immediate manual retry.
 Earlier builds stored only a deadline, so the flag relies on your confirmation for that
 first legacy attempt. Never use it after a rate limit.
+
+### Updating supplier readings
+
+Select **Electricity → Update meters** or run `.build/release/gridless octopus recent`.
+This checks the last seven completed UK days and requests missing intervals for each
+configured direction. The live sensor button does not update delayed billing readings.
+
+For a short code tour, [follow a single site reading](docs/architecture.md#follow-a-single-site-reading)
+from its command to the dashboard. The [model catalogue](docs/insight-models.md)
+describes future analysis only.

@@ -138,3 +138,37 @@ The host injects an asynchronous lookup for one connection. GridLessCredentials 
 non-synchronising generic password in macOS Keychain under a service scoped to the discriminator
 and an account scoped to the source UUID. Resolve it for each operation and fail closed.
 Keep secrets out of process arguments, settings, SQLite, CloudKit, exceptions and logs.
+
+### Heat pump efficiency
+
+Use a single logical device with category `heat-pump` for each measured system
+boundary. Report inbound `electricalEnergy` on `electricity-input` and outbound
+`thermalEnergy` on `heat-output`, both as measured interval totals in Wh.
+The source, device, start and duration must match. Use identical system boundaries
+for both measurements, including any auxiliaries covered by the electricity meter.
+Never combine per-zone estimates with a whole-system reading.
+
+The dashboard sums only pairs from the latest reported UK day and shows the
+matched duration. COP is total heat divided by total electricity over that
+coverage. Zero electrical input leaves COP undefined. The current Cosy status
+query provides temperatures, not energy measurements.
+
+Instantaneous pump power uses the same `electricity-input` channel with inbound
+active power in W. A weather station can post measured instantaneous temperature
+in °C on `outdoor-air`. GridLess prefers a single directly measured outdoor stream
+over model estimates and declines to pick between multiple competing streams.
+Preserve each device timestamp. Avoid treating household load as pump power.
+
+### Site interval energy
+
+A distribution device can report `site-grid` and `battery` inbound and outbound
+totals, and `solar` outbound generation. Preserve the interval's original start,
+duration and Wh value. The site day view sums only contiguous channels spanning
+a whole UK day. It retains discrepancies against meter readings. Supplier totals
+remain the source for supplier bills.
+
+The household projection sums `load-from-grid`, `load-from-battery` and
+`load-from-solar` when all three are complete. Only use mutually exclusive sources
+for these channels. Direct battery input and grid export take precedence over
+the corresponding sums of components. Derived totals are never posted back as
+measurements.

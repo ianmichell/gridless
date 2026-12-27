@@ -3,12 +3,42 @@
 See the [module graph and plugin lifecycle](plugins.md). GridLessCore holds canonical values.
 Only the host catalog knows concrete integrations. SQLite and CloudKit adapters live in separate targets.
 
+## Follow a single site reading
+
+Start with [the dashboard integration test](../Tests/DashboardTests/DashboardTests.swift).
+Search for `sitePollReplaysWithoutChangingMeterTotals`. It runs the same synthetic
+snapshot twice and checks what the app sees after reopening SQLite.
+
+1. [HomeFeeds](../Sources/GridLessApp/HomeFeeds.swift) turns **Read site** into
+   the same named command the CLI uses. [TeslaCommands](../Sources/TeslaCommands/TeslaCommands.swift)
+   selects a configured source and gives the plugin a closure to fetch its token.
+2. [ManualRequest](../Sources/Dispatcher/ManualRequest.swift) reserves the attempt
+   before a remote call. [Dispatcher.pollOnce](../Sources/Dispatcher/Dispatcher.swift)
+   resolves the registered plugin and calls its `poll` implementation. The actor
+   tracks active sources across suspension points.
+3. [Tesla.poll](../Sources/TeslaPlugin/Tesla.swift) maps one response to a set
+   of [observations](../Sources/GridLessCore/Reading.swift). Battery watts and state
+   of charge share a device and channel, but their distinct metrics produce distinct
+   streams. The dispatcher attaches provenance before committing the batch.
+4. [Store.commit](../Sources/GridLessStorage/Store.swift) opens a transaction.
+   [Journal.record](../Sources/GridLessStorage/Journal.swift) skips unchanged facts
+   and links corrections. Follow `project` in the same file to see replay.
+5. [DashboardData](../Sources/GridLessApp/DashboardData.swift) separates verified
+   half-hour meter totals from instantaneous site readings. [SiteCard](../Sources/GridLessApp/SiteCard.swift)
+   presents the last reading per channel. [SiteDay](../Sources/GridLessApp/SiteDay.swift)
+   handles daily site energy separately, so refreshing a snapshot cannot change a bill.
+
+For a Rust reader, begin with protocols and their conformances as you would
+traits and their implementations. Swift actors isolate mutable state, but an
+`await` lets another task enter the actor. That is why reservations which must
+survive a second process also need a database transaction.
+
 ## Target data flow
 
 1. The CLI validates user input and obtains credentials from Keychain. Offline queries require no credentials.
 2. A provider adapter uses Foundation and URLSession to fetch readings. Start with the [Octopus consumption endpoint](https://docs.oegb-kraken.energy/rest/guides/endpoints/). Use UTC bounds, follow pagination only on trusted origins and reject redirects that could disclose credentials.
 3. A sync service requests bounded windows using structured concurrency. Commit readings and progress together per completed window. Retry transient failures with bounded backoff, respect Retry-After and stop on authentication errors. Track missing periods separately from progress so late readings can be recovered.
-4. A SQLite store serialises writes and applies numbered migrations transactionally. Analytics reads local records through a query interface. The CLI, eventual SwiftUI app and on-device assistant share deterministic calculations.
+4. A SQLite store serialises writes and applies numbered migrations transactionally. Analytics reads local records through a query interface. The CLI and SwiftUI app share the same ledger. Future analysis plugins should reuse deterministic calculations.
 
 ## Storage choice
 

@@ -38,7 +38,7 @@ Each milestone should be reviewable independently. Update the status and handoff
 SQLite v3 uses [immutable events](docs/events.md). The [Octopus commands](docs/octopus.md)
 support named import and export meters, weekly backfill, terminal reports, verification of
 agreement history and published unit prices. Unknown historical sources remain isolated.
-Import and GraphQL agreement discovery were live-tested. The standard rate series was empty. All four published EV tariff bands were fetched and cached. Mapping bands to billed intervals remains open.  No Tesla calls or scheduled sync.
+Import and GraphQL agreement discovery were live-tested. The standard rate series was empty. All four published EV tariff bands were fetched and cached. Mapping bands to billed intervals remains open.  No automatic Tesla polling.
 
 Next, plan incremental collection with explicit control over request frequency. Keep the
 week limit until agreed otherwise. Consider meter changes and historical direction corrections
@@ -106,6 +106,38 @@ replacement values. Dated export weeks preserve partial coverage while moving ba
 ## Tesla onboarding
 
 - EU CLI setup now uses the default browser, energy-only OAuth, site discovery and
-  Keychain session rotation. Live developer registration and household consent still need verification.
+  Keychain session rotation. Initial household consent and a site snapshot were verified.
 - Move connection and site selection to native settings. For distribution, keep
   developer secrets outside the client and separate partner registration from user login.
+  Explore a hosted OAuth exchange so households need no developer account. Review
+  scope, token custody, shared billing and revocation before enabling this.
+
+## Site history and request limits
+
+- One completed UK day per manual history request. Compare site import against
+  complete meter days and retain source-specific Wh without estimated gap filling.
+- A local UTC monthly allowance and the existing per-source cooldown cover both
+  app and CLI site reads. Explore local gateway access before increasing frequency.
+- Validate history across seasons before considering bounded multi-day batches.
+
+## Meter freshness and heat pump performance
+
+- The app and CLI can update missing intervals from the last seven completed UK days.
+  Explicit end dates can move past the original sample without changing it.
+- The Heating view supports matched electrical input and delivered heat from a
+  canonical pump feed. Identify a supported Cosy measurement source before enabling
+  live COP. Validate delivered heat and input against supplier totals, including
+  the treatment of domestic hot water and auxiliary heaters.
+
+## Power and weather
+
+- Record timestamped current weather estimates and compare preceding outdoor
+  and reported zone temperatures with observed home or dedicated pump power.
+- For predictions, preserve historical forecast issue times separately from valid
+  times. Evaluate the indoor–outdoor temperature gap, recent temperature trend,
+  water heating and occupancy schedules against a time-of-week baseline. Avoid
+  using future observations as forecast inputs. Add local weather station support.
+
+See the [insight model catalogue](docs/insight-models.md) for candidate baselines,
+evaluation criteria and data requirements. Defer training until telemetry is
+complete and consistently sampled. Prioritise consumption trends over automation.
