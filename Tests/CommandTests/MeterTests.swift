@@ -85,8 +85,38 @@ import Testing
   let args = ["octopus", "history", "1", "--meter", "export", "--ending-on"]
   try await registry.run(args + ["2024-10-27"], root: root, db: db)
   await #expect(throws: SampleError.usage) {
-    try await registry.run(args + ["2024-11-04"], root: root, db: db)
+    try await registry.run(args + ["2999-11-04"], root: root, db: db)
   }
   #expect(try await store.nextAttempt(for: source) == nil)
   #expect(try await store.events().count == 338)
+  // The pinned sample is a default, not a ceiling for a later completed week.
+  let later = try GridWeek(endingOn: GridWeek.anchor("2024-11-10"))
+  let fresh = try stride(from: later.window.lowerBound, to: later.window.upperBound, by: 1800).map {
+    instant in
+    try Reading(
+      source: source,
+      observation: Observation(
+        point: sample.point, direction: .outbound, startUTC: instant,
+        quantity: .energy(wh: 0, seconds: 1800)))
+  }
+  try await store.commit(fresh)
+  try await registry.run(args + ["2024-11-10"], root: root, db: db)
+  #expect(try await store.nextAttempt(for: source) == nil)
+  #expect(try await store.events().count == 338 + 336)
+}
+
+@Test func recentMeterWindowEndsAtLondonMidnightAcrossClockChanges() throws {
+  let parser = ISO8601DateFormatter()
+  let spring = try OctopusCommands.recentWeek(
+    now: #require(parser.date(from: "2025-03-30T23:30:00Z")))
+  #expect(spring.window.count == 334 * 1800)
+  #expect(
+    Date(timeIntervalSince1970: Double(spring.window.upperBound))
+      == parser.date(from: "2025-03-30T23:00:00Z"))
+  let autumn = try OctopusCommands.recentWeek(
+    now: #require(parser.date(from: "2025-10-27T00:00:00Z")))
+  #expect(autumn.window.count == 338 * 1800)
+  #expect(
+    Date(timeIntervalSince1970: Double(autumn.window.upperBound))
+      == parser.date(from: "2025-10-27T00:00:00Z"))
 }

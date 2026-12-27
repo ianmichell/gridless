@@ -10,6 +10,7 @@ public enum OctopusCommands: CommandPlugin {
   public static let provider: any Plugin.Type = Octopus.self
   public static let sampleTargets: [SampleTarget] = [.import, .export, .live]
   public static let commands = [
+    "recent": "",
     "monthly": "[--meter NAME]", "meters": "", "setup": "[import|export] [--meter NAME]",
     "check": "[--meter NAME]",
     "sample": "[--retry-after-401] [--meter NAME]", "backfill": "[--previous] [--meter NAME]",
@@ -32,6 +33,10 @@ public enum OctopusCommands: CommandPlugin {
     }
 
     guard let verb = words.first else { throw SampleError.usage }
+    if words == ["recent"], alias == nil {
+      try await recent(context)
+      return
+    }
     if words == ["meters"], alias == nil {
       let configs = try OctopusSample.all(in: root)
       for (name, meter) in configs {
@@ -134,7 +139,9 @@ public enum OctopusCommands: CommandPlugin {
       var anchor: Int64?
       if words.count == 4 {
         guard words[2] == "--ending-on", let value = try? GridWeek.anchor(words[3]),
-          value <= meter.dayUTC, value >= Int64(weeks * 7 * 86400)
+          value >= Int64(weeks * 7 * 86400),
+          let week = try? GridWeek(endingOn: value),
+          week.window.upperBound <= Int64(Date.now.timeIntervalSince1970)
         else { throw SampleError.usage }
         anchor = value
       }

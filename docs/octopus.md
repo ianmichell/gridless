@@ -154,3 +154,14 @@ four consecutive UK weeks ending on that day, newest first. Already complete
 weeks require no network request. Dated export batches can pass gaps, leaving
 them visible. Dated import batches and ordinary history stop on an incomplete week.
 All batches stop on errors. Use an earlier end date for the next batch.
+
+## Updating recent meter data
+
+Use **Electricity → Update meters** or `gridless octopus recent` for the seven
+completed Europe/London days ending yesterday. The dispatcher spaces reads for
+each configured direction. Complete weeks need no network requests. Gaps outside
+that window require explicit history. The command refuses ambiguous meter choices.
+Published data can lag behind the meter. An absent half-hour remains a gap.
+
+An explicit `history --ending-on` date may be later than the setup sample if the
+chosen UK day has ended. The original sample stays pinned for repeatable diagnostics.
