@@ -119,6 +119,7 @@ extension Store {
         reserved = true
       }
       if reserved {
+        try c.countAttempt(for: source, at: now)
         try c.run("INSERT OR REPLACE INTO auth_retry VALUES(?,0)", [key])
       }
     }

@@ -41,6 +41,7 @@ do {
   let message: String
   switch error {
   case let failure as any CommandFailure: message = failure.message
+  case is MonthlyAllowance.Exhausted: message = "Monthly site read limit reached. No request sent."
   case let waiting as ManualRequest.CoolingDown:
     message =
       "Next provider request available at "
