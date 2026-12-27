@@ -6,7 +6,7 @@ import PluginAPI
 /// EU energy-site telemetry. This adapter has no vehicle or command endpoints.
 public struct Tesla: PollPlugin {
   public static let discriminator = "tesla"
-  private let point: MeasurementPoint
+  let point: MeasurementPoint
   private let loadOnly: Bool
   private let site: UInt64
   private let token: @Sendable () async throws -> String
@@ -46,13 +46,17 @@ public struct Tesla: PollPlugin {
 
   /// Preserve the raw read for diagnostics in memory only.
   public func siteStatus() async throws -> Data {
+    try await siteRead("live_status", query: [])
+  }
+
+  func siteRead(_ endpoint: String, query: [URLQueryItem]) async throws -> Data {
     let token = try await token()
     guard site > 0, !token.isEmpty, !token.contains(where: { $0.isWhitespace }),
       let url = URL(
-        string: "https://fleet-api.prd.eu.vn.cloud.tesla.com/api/1/energy_sites/\(site)/live_status"
+        string: "https://fleet-api.prd.eu.vn.cloud.tesla.com/api/1/energy_sites/\(site)/\(endpoint)"
       )
     else { throw ProviderError.invalidInput }
-    var request = URLRequest(url: url)
+    var request = URLRequest(url: query.isEmpty ? url : url.appending(queryItems: query))
     request.setValue("Bearer " + token, forHTTPHeaderField: "Authorization")
     return try await fetch(request)
   }
