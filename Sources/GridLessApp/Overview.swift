@@ -3,7 +3,7 @@ import SwiftUI
 
 /// Card identity is persisted independently of placement or the names of devices.
 enum HomeCard: String, Identifiable, CaseIterable {
-  case grid, climate, site, usage, weather, devices, prices
+  case grid, climate, usage, site, weather, devices, prices
   var id: Self { self }
   var title: String {
     switch self {
@@ -89,7 +89,8 @@ struct Overview: View {
       case .climate:
         ClimateCard(rows: data.temperatures) { go(.heating) }
       case .usage:
-        let days = data.recentDays
+        let summary = MeterTrend(data: data, flow: trend)
+        let days = summary.days
         VStack(alignment: .leading, spacing: 13) {
           HStack {
             CardHeader(title: "Last 7 days", icon: "chart.xyaxis.line", tint: trend.tint) {
@@ -99,7 +100,7 @@ struct Overview: View {
               ForEach(Flow.allCases) { Text($0.rawValue).tag($0) }
             }.labelsHidden().pickerStyle(.segmented).frame(width: 144)
           }
-          let total = EnergyTotal(days.map { $0[trend].kWh }, withinHistory: true)
+          let total = summary.total
           HStack(alignment: .firstTextBaseline) {
             Text(total.amount).font(.system(size: 24, weight: .semibold, design: .rounded))
             Text("kWh").foregroundStyle(Palette.muted)
@@ -110,6 +111,25 @@ struct Overview: View {
             Text("to " + data.latest.uk("d MMM")).foregroundStyle(Palette.muted).font(.caption)
           }
           EnergyChart(bins: days, flow: trend, period: .week) { inspect($0, trend) }
+          HStack {
+            if let change = summary.changePercent {
+              Text(String(format: "%+.1f%% vs prior week", change)).help(
+                "Previous seven days · " + summary.previous.amount + " kWh")
+            } else if let prior = summary.previous.kWh,
+              summary.previous.count == summary.previous.expected
+            {
+              Text(String(format: "Prior week %.3f kWh", prior))
+            }
+            Spacer()
+            if let peak = summary.peak {
+              Button {
+                inspect(peak.start, trend)
+              } label: {
+                Text(String(format: "Peak %.2f kW · ", peak.kW) + peak.start.uk("d MMM HH:mm"))
+              }.buttonStyle(.plain).foregroundStyle(trend.tint).help(
+                "Highest observed half-hour average · " + peak.start.uk("HH:mm Z"))
+            }
+          }.font(.caption).foregroundStyle(Palette.muted)
         }.padding(20)
       case .weather:
         WeatherCard(model: model, customise: customise)

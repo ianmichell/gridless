@@ -42,6 +42,9 @@ struct DashboardData: Sendable {
   let heating: [HeatPumpSnapshot]
   let calendar: Calendar
   let tariffs: [MeterTariff]
+  let powerContext: [PowerContext]
+  let heatPerformance: (day: Date, values: HeatPumpPerformance)?
+  let siteDays: [SiteDay]
   let additional: [Reading]
   let demand: Reading?
   private let spans: [Flow: Range<Int64>]
@@ -63,6 +66,7 @@ struct DashboardData: Sendable {
     var verified = [Reading]()
     var heating = [HeatPumpSnapshot]()
     var tariffs = [MeterTariff]()
+    var reports = [HeatPumpSnapshot]()
     var demand: Reading?
     for (source, group) in Dictionary(grouping: rows, by: \.source) {
       try Task.checkCancellation()
@@ -83,6 +87,7 @@ struct DashboardData: Sendable {
           bands: bands))
       if history.direction == .inbound {
         heating = try await store.heating(for: source)
+        reports = try await store.recentHeating(for: source)
         demand = all.last { row in
           let observation = row.observation
           return row.source == source && observation.point == matched.first?.observation.point
@@ -93,13 +98,13 @@ struct DashboardData: Sendable {
       }
     }
     return try Self(
-      verified: verified, heating: heating, tariffs: tariffs,
+      verified: verified, heating: heating, tariffs: tariffs, reports: reports,
       additional: all.filter { $0.observation.point.channel != "grid" }, demand: demand)
   }
 
   init(
     verified: [Reading], heating: [HeatPumpSnapshot] = [], tariffs: [MeterTariff] = [],
-    additional: [Reading] = [], demand: Reading? = nil
+    reports: [HeatPumpSnapshot] = [], additional: [Reading] = [], demand: Reading? = nil
   ) throws {
     guard let zone = TimeZone(identifier: "Europe/London") else { throw DataError.invalidReading }
     var cal = Calendar(identifier: .gregorian)
@@ -128,9 +133,31 @@ struct DashboardData: Sendable {
     outgoing = values[.outgoing] ?? [:]
     calendar = cal
     self.heating = heating
+    powerContext = PowerContext.match(readings: additional, reports: reports)
+    let energy = additional.filter {
+      $0.observation.point.device.category == "heat-pump"
+        && $0.observation.quantity.kind == .intervalTotal && $0.observation.origin == .measured
+        && ["electricity-input", "heat-output"].contains($0.observation.point.channel)
+    }
+    if let stamp = energy.map({ $0.observation.startUTC }).max(),
+      let day = cal.dateInterval(of: .day, for: Date(timeIntervalSince1970: Double(stamp))),
+      let result = HeatPumpPerformance(
+        readings: energy,
+        window: Int64(day.start.timeIntervalSince1970)..<Int64(day.end.timeIntervalSince1970))
+    {
+      heatPerformance = (day.start, result)
+    } else {
+      heatPerformance = nil
+    }
     self.demand = demand
     self.tariffs = tariffs.sorted { $0.flow.rawValue > $1.flow.rawValue }
-    self.additional = Dictionary(grouping: additional, by: \.streamID).compactMap {
+    siteDays = SiteDay.group(additional.filter(\.isSiteEnergy), calendar: cal)
+    self.additional = Dictionary(
+      grouping: additional.filter {
+        !$0.isSiteEnergy && $0.observation.point.channel != "outdoor-air"
+      }, by: \.streamID
+    )
+    .compactMap {
       $0.value.max(by: { $0.observation.startUTC < $1.observation.startUTC })
     }.sorted { $0.streamID < $1.streamID }
     latest = cal.startOfDay(for: Date(timeIntervalSince1970: Double(last)))

@@ -85,5 +85,7 @@ struct Heating: View {
         .panel()
       Temperatures(rows: data.temperatures)
     }
+    PowerContextView(rows: data.powerContext)
+    HeatingEfficiency(data: data)
   }
 }

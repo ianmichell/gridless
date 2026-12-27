@@ -124,3 +124,115 @@ import Testing
   #expect(data.demand == nil)
   #expect(data.total(data.interval(data.latest, period: .day)).incoming.kWh == 0.4)
 }
+
+@Test func dailySiteComparisonKeepsUnitsAndCoverageSeparate() throws {
+  let site = try Source("site", id: UUID())
+  let device = Device(id: UUID(), category: "distribution")
+  let start = try GridWeek.anchor("2025-02-01")
+  func reading(_ channel: String, _ offset: Int64, _ wh: Double) throws -> Reading {
+    try Reading(
+      source: site,
+      observation: Observation(
+        point: MeasurementPoint(device: device, channel: channel), direction: .inbound,
+        startUTC: start + offset,
+        quantity: .energy(wh: wh, seconds: 86400)))
+  }
+  let meter = try Reading(
+    source: Source("utility", id: UUID()),
+    observation: Observation(
+      point: MeasurementPoint(device: Device(id: UUID(), category: "meter"), channel: "grid"),
+      direction: .inbound, startUTC: start,
+      quantity: .energy(wh: 250, seconds: 1800)))
+  let data = try DashboardData(
+    verified: [meter],
+    additional: [
+      reading("site-grid", 0, 1550), reading("site-grid", 86400, 0), reading("battery", 0, 0),
+    ])
+  try #require(data.siteDays.count == 2)
+  let day = data.siteDays[1]
+  #expect(day.kWh("site-grid", .inbound) == 1.55)
+  #expect(day.kWh("battery", .inbound) == 0)
+  #expect(day.kWh("battery", .outbound) == nil)
+  #expect(data.siteDays[0].kWh("site-grid", .inbound) == 0)
+  #expect(data.siteRows.isEmpty)
+  #expect(data.additional.isEmpty)
+  let partial = data.total(data.interval(data.latest, period: .day)).incoming
+  #expect(partial.kWh == 0.25)
+  #expect(day.difference(from: partial) == nil)
+  let full = EnergyTotal(Array(repeating: 0.03125, count: 48), withinHistory: true)
+  let difference = try #require(day.difference(from: full))
+  #expect(abs(difference - 0.05) < 0.000001)
+}
+
+@Test func weeklyMeterChangeNeedsBothWeeksAndUsesMeanPower() throws {
+  let source = try Source("fixture", id: UUID())
+  let point = try MeasurementPoint(device: Device(id: UUID(), category: "meter"), channel: "grid")
+  let start = try GridWeek.anchor("2025-02-01")
+  let rows = try (0..<672).map { index in
+    try Reading(
+      source: source,
+      observation: Observation(
+        point: point, direction: .inbound,
+        startUTC: start + Int64(index) * 1800,
+        quantity: .energy(wh: index < 336 ? 250 : 500, seconds: 1800)))
+  }
+  let full = try MeterTrend(data: DashboardData(verified: rows), flow: .incoming)
+  #expect(full.changePercent == 100)
+  #expect(full.peak?.kW == 1)
+  #expect(full.total.kWh == 168)
+  let partial = try MeterTrend(
+    data: DashboardData(verified: Array(rows.dropFirst())), flow: .incoming)
+  #expect(partial.changePercent == nil)
+  #expect(partial.previous.count == 335)
+}
+
+@Test func siteFiveMinuteTotalsRequireContiguousCoverageAndStayIndependent() throws {
+  let source = try Source("site", id: UUID())
+  let point = try MeasurementPoint(
+    device: Device(id: UUID(), category: "distribution"), channel: "site-grid")
+  let start = try GridWeek.anchor("2025-02-01")
+  var calendar = Calendar(identifier: .gregorian)
+  calendar.timeZone = try #require(TimeZone(identifier: "Europe/London"))
+  let rows = try (0..<288).map { index in
+    try Reading(
+      source: source,
+      observation: Observation(
+        point: point, direction: .inbound,
+        startUTC: start + Int64(index) * 300, quantity: .energy(wh: 25, seconds: 300)))
+  }
+  let full = try #require(SiteDay.group(rows, calendar: calendar).first)
+  #expect(full.kWh("site-grid", .inbound) == 7.2)
+  let supplier = EnergyTotal(Array(repeating: 0.125, count: 48), withinHistory: true)
+  let difference = try #require(full.difference(from: supplier))
+  #expect(abs(difference - 1.2) < 0.000001)
+  let partial = try #require(SiteDay.group(Array(rows.dropLast()), calendar: calendar).first)
+  #expect(partial.kWh("site-grid", .inbound) == nil)
+  #expect(partial.difference(from: supplier) == nil)
+  let overlap = try #require(SiteDay.group(rows + [rows[0]], calendar: calendar).first)
+  #expect(overlap.kWh("site-grid", .inbound) == nil)
+}
+
+@Test func siteTotalsDoNotDoubleCountOrImputeMissingChannels() throws {
+  let source = try Source("site", id: UUID())
+  let device = Device(id: UUID(), category: "distribution")
+  let identity = SiteDay.Identity(source: source, device: device.id, start: 0)
+  func observation(_ name: String, _ wh: Double) throws -> Observation {
+    try Observation(
+      point: MeasurementPoint(device: device, channel: name), direction: .inbound, startUTC: 0,
+      quantity: .energy(wh: wh, seconds: 86400))
+  }
+  let inputs = try [
+    observation("load-from-grid", 900), observation("load-from-battery", 300),
+    observation("battery-from-grid", 400), observation("battery-from-solar", 100),
+  ]
+  let partial = SiteDay(id: identity, samples: inputs, seconds: 86400)
+  #expect(partial.householdKWh == nil)
+  #expect(partial.chargeKWh == 0.5)
+  let full = try SiteDay(
+    id: identity,
+    samples: inputs + [observation("load-from-solar", 0), observation("battery", 490)],
+    seconds: 86400)
+  #expect(full.householdKWh == 1.2)
+  #expect(full.chargeKWh == 0.49)
+  #expect(full.exportKWh == nil)
+}

@@ -56,6 +56,24 @@ final class LedgerModel {
     }
   }
 
+  /// A separate action keeps delayed supplier data off the live sensor cadence.
+  func refreshMeters() async {
+    guard !updating else { return }
+    updating = true
+    defer { updating = false }
+    feedMessage = nil
+    do {
+      try await HomeFeeds.recentMeters()
+    } catch is CancellationError { return } catch let error as ManualRequest.CoolingDown {
+      feedMessage =
+        "Next meter request after "
+        + Date(timeIntervalSince1970: Double(error.until)).uk("HH:mm:ss") + " UK time."
+    } catch {
+      feedMessage = "Meter update incomplete. Check the connection and Keychain access."
+    }
+    await reload()
+  }
+
   /// Preserve cached measurements on failure, including any successful first read.
   func refreshSensors() async {
     guard !updating else { return }
@@ -103,6 +121,10 @@ final class LedgerModel {
       weather = report
       lastForecast = Date()
       weatherError = nil
+      do {
+        try await HomeFeeds.recordWeather(report, source: HomeFeeds.weatherSource(for: place))
+        await reload()
+      } catch { weatherError = "Could not save the outdoor estimate." }
     } catch is CancellationError { return } catch {
       weatherError = "Forecast unavailable. Try again later."
     }

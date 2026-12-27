@@ -1,6 +1,7 @@
 import CommandAPI
 import Dispatcher
 import Foundation
+import GridLessCore
 import GridLessStorage
 import OctopusCommands
 import TeslaCommands
@@ -16,9 +17,24 @@ enum HomeFeeds {
   static let siteProvider = TeslaCommands.provider.discriminator
 
   static func sampleSite() async throws {
+    try await runSite(["sample", "live"])
+  }
+
+  static func siteHistory(day: Date) async throws {
+    try await runSite(["history", day.uk("yyyy-MM-dd")])
+  }
+
+  private static func runSite(_ arguments: [String]) async throws {
     let commands = try CommandRegistry([TeslaCommands.self])
     try await commands.run(
-      [siteProvider, "sample", "live"], root: directory, db: database, interactiveOutput: false)
+      [siteProvider] + arguments, root: directory, db: database, interactiveOutput: false)
+  }
+
+  static func recentMeters() async throws {
+    let commands = try CommandRegistry([OctopusCommands.self])
+    try await commands.run(
+      [OctopusCommands.provider.discriminator, "recent"], root: directory, db: database,
+      interactiveOutput: false)
   }
 
   enum Feed: String {
@@ -32,6 +48,21 @@ enum HomeFeeds {
     try await commands.run(
       [OctopusCommands.provider.discriminator] + args, root: directory, db: database,
       interactiveOutput: false)
+  }
+
+  /// Assign a local source per selected place. No location name or coordinates in the ledger.
+  @MainActor static func weatherSource(for place: Weather.Place) throws -> Source {
+    let defaults = UserDefaults.standard
+    let key = "weatherSource." + place.id
+    let id = defaults.string(forKey: key).flatMap(UUID.init(uuidString:)) ?? UUID()
+    defaults.set(id.uuidString, forKey: key)
+    return try Source(Weather.discriminator, id: id)
+  }
+
+  static func recordWeather(_ report: Weather.Report, source: Source) async throws {
+    let sample = try report.outdoorTemperature(deviceID: source.id)
+    let store = try Store(at: database)
+    try await store.commit([Reading(source: source, observation: sample)])
   }
 
   static func weather<T: Sendable>(_ operation: @Sendable (Weather) async throws -> T) async throws

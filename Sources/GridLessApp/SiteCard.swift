@@ -61,6 +61,8 @@ struct SiteCard: View {
     do {
       try await HomeFeeds.sampleSite()
       await model.reload()
+    } catch is MonthlyAllowance.Exhausted {
+      message = "Monthly site read limit reached. No request sent."
     } catch let error as ManualRequest.CoolingDown {
       message = "Next read after " + Date(timeIntervalSince1970: Double(error.until)).uk("HH:mm:ss")
     } catch {

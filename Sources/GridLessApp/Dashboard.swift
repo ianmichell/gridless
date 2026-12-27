@@ -105,8 +105,20 @@ struct Dashboard: View {
                 }, customise: { customising = true })
             case .devices:
               SiteCard(data: data, model: model).panel()
+              SiteHistory(data: data, model: model)
               DeviceList(data: data, go: { page = $0 })
             case .electricity:
+              HStack {
+                Text("Last seven completed UK days · supplier readings may be delayed")
+                  .foregroundStyle(Palette.muted)
+                Spacer()
+                Button("Update meters", systemImage: "arrow.triangle.2.circlepath") {
+                  Task {
+                    await model.refreshMeters()
+                    date = model.data?.latest ?? date
+                  }
+                }.disabled(model.updating)
+              }
               Electricity(
                 data: data, height: geo.size.height, date: $date, period: $period, flow: $flow)
             case .heating: Heating(data: data)

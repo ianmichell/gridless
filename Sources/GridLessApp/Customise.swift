@@ -68,7 +68,7 @@ struct Customise: View {
         }.frame(height: 100)
       }
       Text(
-        "Open-Meteo receives the town you search for and approximate coordinates for weather. No household readings are sent."
+        "Open-Meteo receives the town you search for and approximate coordinates for weather. GridLess stores outdoor estimates locally. No household readings are sent."
       )
       .font(.caption).foregroundStyle(Palette.muted).fixedSize(horizontal: false, vertical: true)
     }.padding(26).frame(width: 445).background(Palette.panel)
