@@ -31,7 +31,25 @@ public struct HeatPumpSnapshot: Sendable, Codable, Equatable {
   ) {
     self.activity = activity
     self.mode = mode
-    self.zones = zones
-    self.targetCelsius = targetCelsius
+    self.zones = zones.map { Zone(name: $0.name, celsius: Self.temperature($0.celsius)) }
+    self.targetCelsius = targetCelsius.map(Self.temperature)
+  }
+
+  /// Preserve the timestamp when a provider reports a value below absolute zero.
+  private static func temperature(_ report: Report<Double>) -> Report<Double> {
+    guard let value = report.value, value.isFinite, value >= -273.15 else {
+      return Report(timestamp: report.timestamp, value: nil)
+    }
+    return report
+  }
+
+  /// Apply the same physical checks to historical snapshots without rewriting the journal.
+  public init(from decoder: Decoder) throws {
+    let values = try decoder.container(keyedBy: CodingKeys.self)
+    try self.init(
+      activity: values.decodeIfPresent(Report<String>.self, forKey: .activity),
+      mode: values.decodeIfPresent(Report<String>.self, forKey: .mode),
+      zones: values.decode([Zone].self, forKey: .zones),
+      targetCelsius: values.decodeIfPresent(Report<Double>.self, forKey: .targetCelsius))
   }
 }

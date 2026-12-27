@@ -31,14 +31,16 @@ extension OctopusSample {
   static func display(_ snapshots: [HeatPumpSnapshot]) {
     if snapshots.isEmpty { print("No heat pump status returned for this account.") }
     for (index, status) in snapshots.enumerated() {
-      print("Heat pump \(index+1) · last reported values")
+      print("Heating report \(index+1) · last reported values")
       func show<T>(_ label: String, _ report: HeatPumpSnapshot.Report<T>?, unit: String = "") {
         guard let report, let value = report.value else {
           print("\(label) unavailable")
           return
         }
         let stamp = report.timestamp?.ISO8601Format() ?? "timestamp unavailable"
-        print("\(label)  \(value)\(unit)  \(stamp)")
+        let text =
+          (value as? Double).map { String(format: "%.2f", $0) } ?? String(describing: value)
+        print("\(label)  \(text)\(unit)  \(stamp)")
       }
       show("Mode", status.mode)
       show("Activity", status.activity)

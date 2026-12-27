@@ -38,7 +38,7 @@ Each milestone should be reviewable independently. Update the status and handoff
 SQLite v3 uses [immutable events](docs/events.md). The [Octopus commands](docs/octopus.md)
 support named import and export meters, weekly backfill, terminal reports, verification of
 agreement history and published unit prices. Unknown historical sources remain isolated.
-Import and GraphQL agreement discovery were live-tested. The standard rate series was empty. All four published EV tariff bands were fetched and cached. Mapping bands to billed intervals remains open. Export and Cosy status have synthetic tests. No Tesla calls or scheduled sync.
+Import and GraphQL agreement discovery were live-tested. The standard rate series was empty. All four published EV tariff bands were fetched and cached. Mapping bands to billed intervals remains open.  No Tesla calls or scheduled sync.
 
 Next, plan incremental collection with explicit control over request frequency. Keep the
 week limit until agreed otherwise. Consider meter changes and historical direction corrections
@@ -57,7 +57,7 @@ Runtime plugins can sample and analyse a UTC day. Next, design a GitHub index wi
 publisher identity, integrity verification, compatibility checks and explicit installation.
 No remote installation or sandbox is implemented yet.
 
-Bounded history runs up to four weekly pages. Active export pairing, cached heating
-status, campaign participation and offline session records have fixture tests.
+Bounded history runs up to four weekly pages. Export pairing, export sampling, published export prices and heating status were live-tested.
+Campaign participation and offline session records have fixture tests.
 Complete the [physical checks](docs/octopus.md#physical-checks) before bulk history.
 No automatic reward estimates or equipment commands.
