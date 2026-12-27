@@ -102,3 +102,10 @@ replacement values. Dated export weeks preserve partial coverage while moving ba
   on household results. No automated Tesla reads yet.
 - Later, add a collapsible icon sidebar, discuss near-real-time cadence, and
   evaluate unusual usage notifications against a local household baseline.
+
+## Tesla onboarding
+
+- EU CLI setup now uses the default browser, energy-only OAuth, site discovery and
+  Keychain session rotation. Live developer registration and household consent still need verification.
+- Move connection and site selection to native settings. For distribution, keep
+  developer secrets outside the client and separate partner registration from user login.

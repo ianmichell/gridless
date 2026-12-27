@@ -31,15 +31,28 @@ The free endpoint is for non-commercial use.
 
 Use `gridless <plugin> <command> [arguments]` and `gridless <plugin> --help`.
 Sampling takes an explicit target. Use `octopus sample import`, `octopus sample export`
-or `tesla sample live` (use `tesla sample load` for household demand alone). Tesla setup accepts a manually supplied EU site ID and read-only
-token in hidden prompts. It has no automatic token refresh.
+or `tesla sample live` (use `tesla sample load` for household demand alone).
 See [local executable plugins](docs/plugins.md) for third-party feeds and analysis.
 
 ## Tesla energy site
 
-Run `.build/release/gridless tesla setup` after building the release CLI. Enter the EU
-energy site ID and a read-only Fleet API access token at the hidden prompts. The token
-goes into Keychain. Repeat setup for the same site when the token expires.
+This developer build uses an EU Fleet API application registered for
+`https://gridless.oneka.co.uk` with the exact redirect `http://localhost:8765/callback`.
+Select Authorisation Code and Machine-to-Machine and Energy Product Information only.
+See [Tesla onboarding](https://developer.tesla.com/docs/fleet-api/). For an independent
+deployment, change the partner domain in SiteSetup.swift to a domain you control
+and host your own public key there.
+
+Run `.build/release/gridless tesla setup`. Enter the Tesla developer Client ID and
+Client Secret at the hidden prompts. Never put them in a command or paste them into chat.
+GridLess registers the partner domain on first setup, then opens the default Mac
+browser. Sign in to Tesla there within five minutes. One site is selected automatically.
+If several are returned, choose its list number. Reconnecting preserves the existing site.
+
+The client secret is used in memory during setup only. The user session is stored in
+Keychain and renewed on demand. Run setup again if authorisation expires or is revoked.
+Existing manual tokens still work until reconnected. No access token or site ID is
+needed at the prompt.
 
 Choose **Devices → Read site** or run `.build/release/gridless tesla sample live`.
 Both request one [site snapshot](https://developer.tesla.com/docs/fleet-api/endpoints/energy)
