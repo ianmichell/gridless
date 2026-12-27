@@ -8,6 +8,7 @@ extension Octopus: HeatPumpStatusPlugin {
     struct Response: Decodable {
       struct Device: Decodable {
         let deviceType: String
+        let name: String?
         let isSimulated: Bool?
         let status: Status?
       }
@@ -23,6 +24,7 @@ extension Octopus: HeatPumpStatusPlugin {
         devices(accountNumber:$account) {
           deviceType
           ... on SmartFlexHeatPump {
+            name
             isSimulated
             status {
               ... on SmartFlexHeatPumpStatus {
@@ -38,7 +40,11 @@ extension Octopus: HeatPumpStatusPlugin {
       """
     let result: Response = try await graphql(query, variables: ["account": account], token: token)
     return result.devices.filter { $0.deviceType == "HEAT_PUMPS" && $0.isSimulated == false }
-      .compactMap { $0.status?.snapshot }
+      .map {
+        ($0.status
+          ?? Status(activity: nil, mode: nil, currentTemperatures: nil, targetTemperature: nil))
+          .snapshot(name: $0.name)
+      }
   }
 }
 
@@ -74,8 +80,9 @@ private struct Status: Decodable, Sendable {
   let currentTemperatures: [Temperature?]?
   let targetTemperature: Temperature?
 
-  var snapshot: HeatPumpSnapshot {
+  func snapshot(name: String?) -> HeatPumpSnapshot {
     HeatPumpSnapshot(
+      name: name,
       activity: activity.map { .init(timestamp: $0.timestamp, value: $0.value) },
       mode: mode.map { .init(timestamp: $0.timestamp, value: $0.value) },
       zones: (currentTemperatures ?? []).compactMap { item in

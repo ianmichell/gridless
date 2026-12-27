@@ -14,7 +14,7 @@ Prefix each command with `gridless octopus`.
 | Which direction and agreements does Octopus report? | `tariffs discover` | Uses a short-lived session. Filters down to the configured MPAN and meter. No customer name, address or account number requested. |
 | Can I use REST instead? | `tariffs account` | Uses a hidden account prompt. Retains the selected direction and agreements only. |
 | What prices were published? | `tariffs rates`, then offline `tariffs` | Standard or individually selected EV bands for the original sample week. Does not infer dispatch discounts, standing charges, VAT rounding or a bill. |
-| What is the heat pump doing? | `cosy status` | Resolves the account using the configured active import meter. Displays last reported mode, activity, zone temperatures and target with individual timestamps. Caches timestamped reports without zone names. No polling. |
+| What is the heat pump doing? | `cosy status` | Resolves the account using the configured active import meter. Displays last reported mode, activity, zone temperatures and target with individual timestamps. Caches supplier device and zone labels with the readings. These labels are included in local database backups. Report counts do not establish physical sensor counts. No polling. |
 
 GraphQL operations exchange the Keychain API key for a temporary session via
 [obtainKrakenToken](https://docs.oegb-kraken.energy/graphql/reference/mutations/#api-mutations-obtainkrakentoken)

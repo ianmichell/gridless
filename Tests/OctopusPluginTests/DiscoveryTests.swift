@@ -73,7 +73,7 @@ import Testing
         """
         {"data":{"devices":[{"deviceType":"ELECTRIC_VEHICLES"},
           {"deviceType":"HEAT_PUMPS","isSimulated":true,"status":{}},
-          {"deviceType":"HEAT_PUMPS","isSimulated":false,"status":{
+          {"deviceType":"HEAT_PUMPS","isSimulated":false,"name":"Synthetic heating","status":{
             "currentTemperatures":[{"value":"19.25","timestamp":"1970-01-01T00:00:03Z","zone":"test"},null],
             "targetTemperature":{"value":20,"timestamp":"1970-01-01T00:00:01Z"},
             "mode":{"value":"HEATING","timestamp":null},"activity":null
@@ -83,6 +83,8 @@ import Testing
   let result = try await plugin.heatPumpStatus(account: "A-TEST")
   #expect(result.count == 1)
   let first = try #require(result.first)
+  #expect(first.name == "Synthetic heating")
+  #expect(first.zones.first?.name == "test")
   #expect(first.mode?.value == "HEATING")
   #expect(first.activity == nil)
   #expect(first.zones.first?.celsius.value == 19.25)

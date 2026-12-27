@@ -21,14 +21,18 @@ public struct HeatPumpSnapshot: Sendable, Codable, Equatable {
     }
   }
 
+  /// Supplier display name, never a physical sensor identifier.
+  public let name: String?
   public let activity: Report<String>?
   public let mode: Report<String>?
   public let zones: [Zone]
   public let targetCelsius: Report<Double>?
 
   public init(
-    activity: Report<String>?, mode: Report<String>?, zones: [Zone], targetCelsius: Report<Double>?
+    name: String? = nil, activity: Report<String>?, mode: Report<String>?, zones: [Zone],
+    targetCelsius: Report<Double>?
   ) {
+    self.name = name
     self.activity = activity
     self.mode = mode
     self.zones = zones.map { Zone(name: $0.name, celsius: Self.temperature($0.celsius)) }
@@ -47,6 +51,7 @@ public struct HeatPumpSnapshot: Sendable, Codable, Equatable {
   public init(from decoder: Decoder) throws {
     let values = try decoder.container(keyedBy: CodingKeys.self)
     try self.init(
+      name: values.decodeIfPresent(String.self, forKey: .name),
       activity: values.decodeIfPresent(Report<String>.self, forKey: .activity),
       mode: values.decodeIfPresent(Report<String>.self, forKey: .mode),
       zones: values.decode([Zone].self, forKey: .zones),
