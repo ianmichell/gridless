@@ -41,7 +41,9 @@ extension Octopus {
     let response = try tariffDecoder().decode(GraphResponse<Value>.self, from: await fetch(request))
     if let faults = response.errors, !faults.isEmpty {
       let codes = faults.compactMap(\.extensions?.errorCode)
-      if codes.contains("KT-CT-1199") { throw ProviderError.http(429, retryAfter: nil) }
+      if codes.contains("KT-CT-1199") || codes.contains("KT-GB-4042") {
+        throw ProviderError.http(429, retryAfter: nil)
+      }
       if codes.contains("KT-CT-1135") { throw ProviderError.http(401, retryAfter: nil) }
       throw ProviderError.invalidPage
     }

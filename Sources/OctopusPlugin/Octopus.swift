@@ -6,7 +6,7 @@ import PluginAPI
 /// Read-only UK electricity consumption or export for one meter.
 public struct Octopus: PullPlugin {
   public static let discriminator = "octopus"
-  private let point: MeasurementPoint
+  let point: MeasurementPoint
   public enum Scope: Sendable { case sample, week }
   private let direction: FlowDirection
   private let scope: Scope

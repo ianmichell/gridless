@@ -1,6 +1,6 @@
-SWIFT_FILES := Package.swift Sources Tests
+SWIFT_FILES := Package.swift Sources Tests Operations/Icon.swift
 
-.PHONY: check lint test format
+.PHONY: check lint test format app
 check: lint test
 	git diff --check
 	git diff --cached --check
@@ -13,3 +13,6 @@ test:
 
 format:
 	xcrun swift-format format --in-place --recursive $(SWIFT_FILES)
+
+app:
+	bash Operations/build-app.sh

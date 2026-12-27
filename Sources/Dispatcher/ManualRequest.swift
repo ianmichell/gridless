@@ -17,6 +17,17 @@ public enum ManualRequest {
     public let until: Int64
   }
 
+  /// Space interactive refreshes from completion. No catch-up bursts after sleep.
+  public static func refreshEvery(
+    minutes: Int, isolation: isolated (any Actor)? = #isolation, operation: () async -> Bool
+  ) async {
+    guard minutes > 0 else { return }
+    while !Task.isCancelled {
+      guard await operation() else { break }
+      do { try await Task.sleep(for: .seconds(minutes * 60)) } catch { return }
+    }
+  }
+
   /// Serial weekly pages. The caller returns false on gaps. Errors end the batch immediately.
   public static func weeklyBatch(
     count: Int,

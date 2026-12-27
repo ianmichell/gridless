@@ -90,7 +90,8 @@ struct InstalledPlugin: PollPlugin {
     guard let selected else { throw RoutingError.invalidTarget }
     let output = try await execute(["sample", selected.rawValue], input: Data())
     let rows = try JSONDecoder().decode([Observation].self, from: output)
-    let direction: FlowDirection = selected == .export ? .outbound : .inbound
+    let direction: FlowDirection =
+      selected == .live ? .net : selected == .export ? .outbound : .inbound
     guard !rows.isEmpty, rows.count <= 512, rows.allSatisfy({ $0.direction == direction }) else {
       throw ProviderError.invalidPage
     }

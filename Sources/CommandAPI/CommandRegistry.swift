@@ -7,6 +7,7 @@ import PluginAPI
 public struct CommandContext: Sendable {
   public let root: URL
   public let database: URL
+  public let interactiveOutput: Bool
   fileprivate let registry: CommandRegistry
   fileprivate let stack: Set<[String]>
   public var catalog: PluginCatalog { registry.catalog }
@@ -15,13 +16,14 @@ public struct CommandContext: Sendable {
   /// Delegate through the same validation and routing as a top-level invocation.
   public func invoke(_ plugin: String, _ command: String, arguments: [String] = []) async throws {
     try await registry.dispatch(
-      [plugin, command] + arguments, root: root, db: database, stack: stack)
+      [plugin, command] + arguments, root: root, db: database, stack: stack,
+      interactiveOutput: interactiveOutput)
   }
 }
 
 /// Shared sampling vocabulary. Adapters advertise only the targets they support.
 public enum SampleTarget: String, Sendable, Codable {
-  case `import`, `export`, load
+  case `import`, `export`, load, live
 }
 
 extension CommandPlugin {
@@ -98,12 +100,14 @@ public struct CommandRegistry: Sendable {
     plugins[name]?.commands.keys.sorted() ?? []
   }
 
-  public func run(_ args: [String], root: URL, db: URL) async throws {
-    try await dispatch(args, root: root, db: db, stack: [])
+  public func run(_ args: [String], root: URL, db: URL, interactiveOutput: Bool = true) async throws
+  {
+    try await dispatch(args, root: root, db: db, stack: [], interactiveOutput: interactiveOutput)
   }
 
-  fileprivate func dispatch(_ args: [String], root: URL, db: URL, stack: Set<[String]>) async throws
-  {
+  fileprivate func dispatch(
+    _ args: [String], root: URL, db: URL, stack: Set<[String]>, interactiveOutput: Bool
+  ) async throws {
     guard !stack.contains(args), stack.count < 16 else { throw RoutingError.cycle }
     guard let name = args.first, let adapter = plugins[name] else {
       throw RoutingError.unknownPlugin
@@ -133,6 +137,7 @@ public struct CommandRegistry: Sendable {
     try await adapter.run(
       words,
       CommandContext(
-        root: root, database: db, registry: self, stack: stack.union([args]), sampleTarget: target))
+        root: root, database: db, interactiveOutput: interactiveOutput, registry: self,
+        stack: stack.union([args]), sampleTarget: target))
   }
 }

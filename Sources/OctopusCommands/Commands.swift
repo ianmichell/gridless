@@ -1,4 +1,5 @@
 import CommandAPI
+import Dispatcher
 import Foundation
 import GridLessCore
 import GridLessStorage
@@ -7,7 +8,7 @@ import PluginAPI
 
 public enum OctopusCommands: CommandPlugin {
   public static let provider: any Plugin.Type = Octopus.self
-  public static let sampleTargets: [SampleTarget] = [.import, .export]
+  public static let sampleTargets: [SampleTarget] = [.import, .export, .live]
   public static let commands = [
     "monthly": "[--meter NAME]", "meters": "", "setup": "[import|export] [--meter NAME]",
     "check": "[--meter NAME]",
@@ -64,6 +65,25 @@ public enum OctopusCommands: CommandPlugin {
       return
     }
     let store = try Store(at: db)
+    if context.sampleTarget == .live {
+      guard words == ["sample"] else { throw SampleError.usage }
+      let dispatcher = try Dispatcher(catalog: context.catalog, sink: store, concurrency: 1)
+      let source = try await meter.connectMeter(scope: .sample, to: dispatcher)
+      let readings = try await ManualRequest.run(
+        for: source, budget: store, cooldown: OctopusSample.minimumInterval
+      ) {
+        try await dispatcher.pollOnce(source)
+      }
+      if !context.interactiveOutput && !readings.isEmpty { return }
+      if let sample = readings.first {
+        print(
+          Date(timeIntervalSince1970: Double(sample.startUTC)).ISO8601Format(),
+          sample.quantity.value, "W")
+      } else {
+        throw ProviderError.invalidPage
+      }
+      return
+    }
     if words.count == 3, words.prefix(2) == ["tariffs", "rates"],
       let band = RateBand(rawValue: words[2])
     {
@@ -97,7 +117,8 @@ public enum OctopusCommands: CommandPlugin {
     }
     if words == ["cosy", "status"] || words == ["cosy", "cached"] {
       try await meter.heatingStatus(
-        catalog: context.catalog, store: store, cached: words.last == "cached")
+        catalog: context.catalog, store: store, cached: words.last == "cached",
+        display: context.interactiveOutput)
       return
     }
     let history = try await store.history(for: meter.source)

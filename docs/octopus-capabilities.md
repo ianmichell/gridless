@@ -44,7 +44,7 @@ GridLess spaces manual reads five seconds apart per source. This local choice do
   treating them as discounted. Neither feed alone establishes billed prices. Supported
   [vehicle status](https://docs.oegb-kraken.energy/graphql/reference/objects/#api-objects-smartflexvehiclestatus)
   may include signed charging power in kW and state of charge.
-- **Finer grid data.** [Smart meter telemetry](https://docs.oegb-kraken.energy/graphql/reference/queries/#api-queries-smartmetertelemetry)
+- **Finer grid data.** `gridless octopus sample live` records the latest signed grid demand from a linked Home Mini as instantaneous net power. [Smart meter telemetry](https://docs.oegb-kraken.energy/graphql/reference/queries/#api-queries-smartmetertelemetry)
   needs a linked consumer access device and meter device ID. The
   [payload](https://docs.oegb-kraken.energy/graphql/reference/objects/#api-objects-smartmetertelemetrytype)
   differentiates cumulative Wh, interval change and demand in W. Preserve timestamps and

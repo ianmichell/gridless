@@ -6,7 +6,8 @@ import GridLessStorage
 
 extension OctopusSample {
   /// Keep the supplier labels alongside their readings. Array order is not identity.
-  func heatingStatus(catalog: PluginCatalog, store: Store, cached: Bool) async throws {
+  func heatingStatus(catalog: PluginCatalog, store: Store, cached: Bool, display: Bool) async throws
+  {
     if cached {
       Self.display(try await store.heating(for: source))
       return
@@ -19,7 +20,7 @@ extension OctopusSample {
       try await dispatcher.heatPumpStatus(source, account: "")
     }
     try await store.saveHeating(snapshots, for: source, at: Int64(Date.now.timeIntervalSince1970))
-    Self.display(snapshots)
+    if display { Self.display(snapshots) }
   }
 
   static func display(_ snapshots: [HeatPumpSnapshot]) {

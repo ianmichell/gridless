@@ -2,11 +2,30 @@
 
 Understand when your home draws power from the grid, what it costs and how much you could save by shifting demand.
 
-GridLess is a local-first home energy project for Apple Silicon Macs, written in Swift. The first release will import half-hourly electricity readings from Octopus Energy and let you explore them offline.
+GridLess is a local-first home energy project for Apple Silicon Macs, written in Swift. Import half-hourly electricity readings and explore your home’s energy use offline.
 
 ## Status
 
 Swift 6 package for macOS 14+. Run `swift run gridless plugins` to list integrations offline. The CLI supports database setup, backups and [named meters, weekly charts, half-hour inspection and tariff history](docs/octopus.md). See the [API capability guide](docs/octopus-capabilities.md) and [roadmap](ROADMAP.md).
+
+## Desktop and menu bar
+
+After importing meter readings and their tariff agreement, run `make app` and
+`open .build/GridLess.app`. This creates an ad hoc signed development build.
+The menu bar opens the latest saved day. Choose **Electricity** to explore a different
+day, week, month or year. Missing readings stay distinct from measured zeroes.
+
+**Customise** sets visible cards and optional sensor refresh every 5, 15 or 30 minutes
+while the dashboard is open. The default is manual. **Refresh sensors** requests
+grid demand and then heating using the configured Octopus connection. macOS may ask
+for Keychain access. A feed failure stops scheduled refresh. Reload (⌘R) reads local data.
+Published rates are a midnight snapshot for the displayed meter day, not a bill.
+
+Weather is optional. Town searches send the town name to [Open-Meteo](https://open-meteo.com/).
+The selected town stays in Application Support. The visible card requests weather using
+rounded coordinates, caching successful forecasts in memory for 15 minutes.
+Weather data by [Open-Meteo](https://open-meteo.com/) under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
+The free endpoint is for non-commercial use.
 
 ## Commands
 

@@ -84,3 +84,12 @@ No automatic reward estimates or equipment commands.
 The offline monthly projection reports per-meter coverage using local civil months.
 Dated history batches can continue before an inspected gap without generating
 replacement values. Dated export weeks preserve partial coverage while moving back.
+
+## Smart home dashboard
+
+- Implemented a native macOS overview, menu bar, configurable cards, UK weather,
+  manual and scheduled sensor reads, device channels and period-based history.
+- Next, support independent feed selection and render device capabilities without
+  requiring a verified electricity history. Keep physical controls disabled.
+- Evaluate local prediction plugins against historical holdout periods. Present
+  forecasts separately from observations. Defer conversational access and automation.

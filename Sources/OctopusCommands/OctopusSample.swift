@@ -110,7 +110,7 @@ struct OctopusSample: Codable {
     guard let target else { return try load(file(in: root, name: alias ?? "default")) }
     let direction: FlowDirection
     switch target {
-    case .import: direction = .inbound
+    case .import, .live: direction = .inbound
     case .export: direction = .outbound
     case .load: throw RoutingError.invalidTarget
     }

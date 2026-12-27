@@ -10,7 +10,11 @@ extension Octopus {
     }
     struct Property: Decodable { let electricityMeterPoints: [Point]? }
     struct Point: Decodable {
-      struct Meter: Decodable { let serialNumber: String }
+      struct Meter: Decodable {
+        struct Smart: Decodable { let deviceId: String }
+        let serialNumber: String
+        let smartImportElectricityMeter: Smart?
+      }
       let mpan: String
       let direction: String?
       let meters: [Meter]?
@@ -19,13 +23,15 @@ extension Octopus {
   }
 
   /// Identify a property using both the configured import point and the active physical meter.
-  private func property(token: String) async throws -> (String, [Inventory.Point]) {
+  private func property(token: String, includeDevice: Bool = false) async throws -> (
+    String, [Inventory.Point]
+  ) {
     let response: Inventory = try await graphql(
       """
       query GridLessProperty {
         viewer { accounts { ... on AccountType {
           number properties { electricityMeterPoints {
-            mpan direction meters(includeInactive:false) { serialNumber }
+            mpan direction meters(includeInactive:false) { serialNumber \(includeDevice ? "smartImportElectricityMeter { deviceId }":"") }
           } }
         } } }
       }
@@ -45,6 +51,17 @@ extension Octopus {
     }
     guard matches.count == 1, let match = matches.first else { throw ProviderError.invalidPage }
     return match
+  }
+
+  func deviceID(token: String) async throws -> String {
+    let ids = try await property(token: token, includeDevice: true).1.filter {
+      $0.mpan == mpan && $0.direction == "IMPORT"
+    }
+    .flatMap { $0.meters ?? [] }.filter { $0.serialNumber == serial }.compactMap {
+      $0.smartImportElectricityMeter?.deviceId
+    }
+    guard ids.count == 1, let id = ids.first, !id.isEmpty else { throw ProviderError.invalidPage }
+    return id
   }
 
   func resolvedAccount(_ supplied: String, token: String) async throws -> String {

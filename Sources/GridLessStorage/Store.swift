@@ -14,6 +14,13 @@ public actor Store: Ingestion, RequestBudget {
     connection = c
   }
 
+  /// Open an existing journal for presentation without creating files or running migrations.
+  public init(readOnly url: URL) throws {
+    let c = try Connection(url, create: false)
+    guard try c.version() == 3 else { throw StorageError.unsupportedSchema }
+    connection = c
+  }
+
   public func cursor(for source: Source) throws -> Int64? {
     var through: Int64?
     try connection.run(

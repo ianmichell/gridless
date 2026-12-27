@@ -4,11 +4,22 @@ import PackageDescription
 let package = Package(
   name: "GridLess", platforms: [.macOS(.v14)],
   products: [
+    .executable(name: "GridLessApp", targets: ["GridLessApp"]),
     .executable(name: "gridless", targets: ["gridless"]),
     .library(name: "GridLessCore", targets: ["GridLessCore"]),
     .library(name: "PluginAPI", targets: ["PluginAPI"]),
   ],
   targets: [
+    .target(name: "WeatherPlugin", dependencies: ["GridLessHTTP", "PluginAPI"]),
+    .executableTarget(
+      name: "GridLessApp",
+      dependencies: [
+        "GridLessStorage", "GridLessCore", "WeatherPlugin", "Dispatcher", "CommandAPI",
+        "OctopusCommands",
+      ]),
+    .testTarget(name: "WeatherTests", dependencies: ["WeatherPlugin", "PluginAPI"]),
+    .testTarget(
+      name: "DashboardTests", dependencies: ["GridLessApp", "GridLessStorage", "GridLessCore"]),
     .target(name: "GridLessCore", dependencies: []),
     .target(name: "PluginAPI", dependencies: ["GridLessCore"]),
     .target(name: "Dispatcher", dependencies: ["PluginAPI", "GridLessCore"]),
