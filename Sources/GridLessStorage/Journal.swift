@@ -29,6 +29,11 @@ public struct JournalEvent: Sendable {
 }
 
 extension Store {
+  /// Latest observations starting in a half-open UTC window, including corrections.
+  public func measurements(in window: Range<Int64>) throws -> [Reading] {
+    try connection.project(through: .max, pendingOnly: false, window: window)
+  }
+
   /// Return audit history in sequence order, including superseded facts.
   public func events(after sequence: Int64 = 0) throws -> [JournalEvent] {
     try connection.events("WHERE sequence > ? ORDER BY sequence", [String(sequence)])
@@ -96,16 +101,22 @@ extension Connection {
   }
 
   /// SQL projection over immutable facts. An old cut excludes later corrections.
-  func project(through sequence: Int64, pendingOnly: Bool) throws -> [Reading] {
+  func project(through sequence: Int64, pendingOnly: Bool, window: Range<Int64>? = nil) throws
+    -> [Reading]
+  {
+    let bounds = window == nil ? "" : "AND e.effectiveUTC>=?2 AND e.effectiveUTC<?3"
+    var parameters = [String(sequence)]
+    if let window { parameters += [String(window.lowerBound), String(window.upperBound)] }
     let pending =
       pendingOnly ? "AND NOT EXISTS(SELECT 1 FROM acknowledged a WHERE a.eventID=e.eventID)" : ""
     return try events(
       """
       WHERE e.sequence<=?1 AND e.type IN ('measurement.recorded','measurement.corrected')
         AND NOT EXISTS(SELECT 1 FROM events next WHERE next.supersedes=e.eventID AND next.sequence<=?1)
+        \(bounds)
         \(pending)
       ORDER BY effectiveUTC,stream
-      """, [String(sequence)]
+      """, parameters
     ).map { try $0.reading() }
   }
 }

@@ -9,13 +9,15 @@ public enum OctopusCommands: CommandPlugin {
   public static let provider: any Plugin.Type = Octopus.self
   public static let sampleTargets: [SampleTarget] = [.import, .export]
   public static let commands = [
-    "meters": "", "setup": "[import|export] [--meter NAME]", "check": "[--meter NAME]",
+    "monthly": "[--meter NAME]", "meters": "", "setup": "[import|export] [--meter NAME]",
+    "check": "[--meter NAME]",
     "sample": "[--retry-after-401] [--meter NAME]", "backfill": "[--previous] [--meter NAME]",
     "chart": "[YYYY-MM-DD] [--meter NAME]", "inspect": "[YYYY-MM-DD] [--meter NAME]",
     "summary": "[--meter NAME]", "tariffs": "[discover|account|rates [BAND]] [--meter NAME]",
     "cosy": "status|cached [--meter NAME]", "pair-export": "[--meter NAME]",
     "record-session": "ID KIND START END yes|no|unknown [TOKENS|-] [PENCE|-]",
-    "sessions": "[CAMPAIGN] [--meter NAME]", "history": "WEEKS [--meter NAME]",
+    "sessions": "[CAMPAIGN] [--meter NAME]",
+    "history": "WEEKS [--ending-on YYYY-MM-DD] [--meter NAME]",
   ]
   public static func run(_ args: [String], context: CommandContext) async throws {
     let root = context.root
@@ -105,8 +107,17 @@ public enum OctopusCommands: CommandPlugin {
     {
       throw SampleError.mismatch
     }
-    if verb == "history", words.count == 2, let weeks = Int(words[1]), (1...4).contains(weeks) {
-      try await meter.history(weeks: weeks, context: context, store: store)
+    if verb == "history" {
+      guard words.count == 2 || words.count == 4, let weeks = Int(words[1]), (1...4).contains(weeks)
+      else { throw SampleError.usage }
+      var anchor: Int64?
+      if words.count == 4 {
+        guard words[2] == "--ending-on", let value = try? GridWeek.anchor(words[3]),
+          value <= meter.dayUTC, value >= Int64(weeks * 7 * 86400)
+        else { throw SampleError.usage }
+        anchor = value
+      }
+      try await meter.history(weeks: weeks, endingOn: anchor, context: context, store: store)
       return
     }
     switch words {
@@ -125,6 +136,15 @@ public enum OctopusCommands: CommandPlugin {
       try Reports.display(
         await meter.report(store: store, week: week), command: "chart", direction: meter.label,
         date: nil)
+    case ["monthly"]:
+      let months = try await GridMonth.observed(
+        readings: store.measurements(), source: meter.source, point: meter.point,
+        direction: meter.direction)
+      print("Grid \(meter.label) · Europe/London · observed kWh · half-hours")
+      for month in months {
+        let value = month.kWh.map { String(format: "%.3f", $0) } ?? "—"
+        print("\(month.label)  \(value)  \(month.count)/\(month.expected)")
+      }
     case ["summary"]: try await meter.sampleSummary(store: store)
     case ["chart"], ["backfill"], ["inspect"]:
       if verb == "backfill" {

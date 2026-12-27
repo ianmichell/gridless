@@ -136,8 +136,9 @@ struct OctopusSample: Codable {
   }
 
   func report(store: Store, week: GridWeek? = nil) async throws -> GridReport {
-    try await GridReport(
-      week: week ?? GridWeek(endingOn: dayUTC), readings: store.measurements(),
+    let selected = try week ?? GridWeek(endingOn: dayUTC)
+    return try await GridReport(
+      week: selected, readings: store.measurements(in: selected.window),
       source: source, point: point, direction: direction)
   }
 

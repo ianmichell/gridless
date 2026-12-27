@@ -56,20 +56,34 @@ extension OctopusSample {
     }
   }
 
-  /// Resume from the journal. Stop on a partial week or any provider failure.
-  func history(weeks: Int, context: CommandContext, store: Store) async throws {
+  /// An explicit anchor selects consecutive weeks without revisiting newer gaps.
+  /// The normal resume path still searches for the newest incomplete week.
+  func history(weeks: Int, endingOn anchor: Int64?, context: CommandContext, store: Store)
+    async throws
+  {
+    var selected = try anchor.map { try GridWeek(endingOn: $0) }
     try await ManualRequest.weeklyBatch(count: weeks) { index in
-      let week = try await GridReport.nextIncompleteWeek(
-        endingOn: dayUTC, readings: store.measurements(), source: source, point: point,
-        direction: direction)
+      let week: GridWeek
+      if let selected {
+        week = selected
+      } else {
+        week = try await GridReport.nextIncompleteWeek(
+          endingOn: dayUTC, readings: store.measurements(), source: source, point: point,
+          direction: direction)
+      }
       try await collect(
         catalog: context.catalog, store: store, scope: .week, retryAfter401: false, week: week)
       let report = try await report(store: store, week: week)
-      print("Week \(index+1) · \(report.samples.count)/\(week.window.count/1800) intervals")
+      let coverage = "\(report.samples.count)/\(week.window.count/1800)"
+      print("Week \(index+1) · \(coverage) intervals")
       if report.missingWindow != nil {
-        print("Paused at missing intervals.")
-        return false
+        guard anchor != nil, direction == .outbound else {
+          print("Paused at missing intervals.")
+          return false
+        }
+        print("Missing export intervals left absent.")
       }
+      if anchor != nil { selected = try week.previous() }
       return true
     }
   }

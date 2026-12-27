@@ -80,3 +80,7 @@ No automatic reward estimates or equipment commands.
   meter identifiers and device configuration private. One collector owns ingestion.
 - [ ] Verify invitation acceptance, offline catch-up, revocation and local cache handling
   with two separate accounts. Keep iCloud Drive backups independent of live sharing.
+
+The offline monthly projection reports per-meter coverage using local civil months.
+Dated history batches can continue before an inspected gap without generating
+replacement values. Dated export weeks preserve partial coverage while moving back.

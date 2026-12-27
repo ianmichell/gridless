@@ -59,3 +59,34 @@ import Testing
   }
   #expect(try await store.nextAttempt(for: inbound.source) == nil)
 }
+
+@Test func datedHistorySkipsAnOlderCachedWeekWithoutFillingNewerGaps() async throws {
+  let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+  try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
+  defer { try? FileManager.default.removeItem(at: root) }
+  let db = root.appendingPathComponent("test.sqlite")
+  let store = try Store(at: db)
+  let sample = OctopusSample(
+    id: UUID(), mpan: "0000000000000", serial: "FAKE", dayUTC: try GridWeek.anchor("2024-11-03"),
+    configuredDirection: .outbound)
+  try PropertyListEncoder().encode(sample).write(to: OctopusSample.file(in: root, name: "export"))
+  let week = try GridWeek(endingOn: GridWeek.anchor("2024-10-27"))
+  let source = try sample.source
+  let rows = try stride(from: week.window.lowerBound, to: week.window.upperBound, by: 1800).map {
+    instant in
+    try Reading(
+      source: source,
+      observation: Observation(
+        point: sample.point, direction: .outbound, startUTC: instant,
+        quantity: .energy(wh: 0, seconds: 1800)))
+  }
+  try await store.commit(rows)
+  let registry = try CommandRegistry([OctopusCommands.self])
+  let args = ["octopus", "history", "1", "--meter", "export", "--ending-on"]
+  try await registry.run(args + ["2024-10-27"], root: root, db: db)
+  await #expect(throws: SampleError.usage) {
+    try await registry.run(args + ["2024-11-04"], root: root, db: db)
+  }
+  #expect(try await store.nextAttempt(for: source) == nil)
+  #expect(try await store.events().count == 338)
+}

@@ -140,3 +140,17 @@ For linked participating meters the reduction calculation can include export.
 Happy Hour credits depend on imports during the booked window and the applicable
 cap. Other promotions may use different baselines. Preserve the underlying meter
 readings and wait for supplier confirmation before recording any award.
+
+## Comparing calendar months and resuming around gaps
+
+Run `gridless octopus monthly` and `gridless octopus monthly --meter export`
+offline. Each row shows the observed kWh and actual/expected half-hours in the full UK
+calendar month, including both clock changes. Boundary months may be incomplete.
+Compare like dates with the supplier. A missing interval contributes no energy to
+the observed total and remains distinguishable from a measured zero.
+
+Use `gridless octopus history 4 --ending-on YYYY-MM-DD --meter export` to select
+four consecutive UK weeks ending on that day, newest first. Already complete
+weeks require no network request. Dated export batches can pass gaps, leaving
+them visible. Dated import batches and ordinary history stop on an incomplete week.
+All batches stop on errors. Use an earlier end date for the next batch.

@@ -30,6 +30,8 @@ import Testing
   #expect(events.last?.supersedes == events.first?.id)
   #expect(try await reopened.measurements(through: 2) == [input, output])
   #expect(try await reopened.measurements() == [corrected, output])
+  #expect(try await reopened.measurements(in: 0..<1800) == [corrected, output])
+  #expect(try await reopened.measurements(in: (-1800)..<0).isEmpty)
   var db: OpaquePointer?
   try #require(sqlite3_open(file.path, &db) == SQLITE_OK)
   defer { sqlite3_close(db) }
