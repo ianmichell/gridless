@@ -194,19 +194,47 @@ func manualThrottlingPersistsWithoutRetrying(_ hint: String) async throws {
   #expect(schedule.work(at: autumn, lastChecked: sunday) == .history(endingOn: longDay))
 }
 
-@Test func backfillUsesOnlySpareSlotsAndStopsWithRegularCollection() async throws {
-  for minutes in [15, 30, 60] {
-    var operations: [String] = []
-    await CollectionSchedule.run(
-      minutes: minutes, pause: { _ in },
-      regular: {
-        operations.append("regular")
-        return operations.count == 1
-      },
-      historical: {
-        operations.append("history")
+@Test func historyUsesShortSpacingAndStopsOnFailure() async throws {
+  let dates = (0..<4).map { Date(timeIntervalSince1970: Double($0)) }
+  var waits: [Int64] = []
+  var reads: [Date] = []
+  do {
+    try await CollectionSchedule.drain(
+      dates, pause: { waits.append($0) },
+      read: { day in
+        reads.append(day)
+        if day == dates[2] { throw ProviderError.invalidPage }
       })
-    #expect(
-      operations == (minutes == 15 ? ["regular", "regular"] : ["regular", "history", "regular"]))
+    Issue.record("Expected a provider error")
+  } catch ProviderError.invalidPage {}
+  #expect(reads == Array(dates.prefix(3)))
+  #expect(waits == [30, 30])
+}
+
+@Test func historyWaitsForReservedSlotWithoutSpendingAnotherAttempt() async throws {
+  try await withStore { store, _ in
+    let source = try Source("example", id: UUID())
+    let start: Int64 = 1_700_000_000
+    _ = try await store.allowance(for: source, defaultLimit: 2, at: start)
+    _ = try await store.reserveRequest(for: source, at: start, cooldown: 900)
+    var instant = start + 400
+    var delays: [Int64] = []
+    var calls = 0
+    try await CollectionSchedule.drain(
+      [Date()], now: { instant },
+      pause: { delay in
+        delays.append(delay)
+        instant += delay
+      },
+      read: { _ in
+        let timestamp = Date(timeIntervalSince1970: Double(instant))
+        try await ManualRequest.run(
+          for: source, budget: store, cooldown: CollectionSchedule.historySpacing,
+          clock: { timestamp }, operation: {})
+        calls += 1
+      })
+    #expect(calls == 1)
+    #expect(delays == [500])
+    #expect(try await store.nextAttempt(for: source) == start + 930)
   }
 }

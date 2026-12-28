@@ -62,26 +62,23 @@ struct SiteHistory: View {
             Text("Next · " + next.uk("d MMM yyyy") + " · \(model.pendingSiteDays.count) remaining")
             Button("Cancel batch") {
               model.pendingSiteDays = []
-              model.batchStatus = nil
+              model.scheduleHistory()
             }
           } else {
             Button("Check four days ending here") {
               model.batchStatus = nil
               model.pendingSiteDays = CollectionSchedule.batch(
                 endingOn: date, calendar: data.calendar)
-            }.disabled(model.siteMinutes < 30 || importing)
+              model.scheduleHistory()
+            }.disabled(importing)
           }
-          Text(
-            model.siteMinutes < 30
-              ? "Choose 30 or 60 minutes to run batches."
-              : "One day between site reads. Complete days skipped."
-          )
-          .foregroundStyle(Palette.muted)
+          Text("30 seconds between days. Complete days skipped.")
+            .foregroundStyle(Palette.muted)
         }.font(.callout)
         if let status = model.batchStatus { Text(status).font(.caption) }
         Text(
           message
-            ?? "One completed UK day per request. Site reads and history share a 15-minute limit."
+            ?? "One completed UK day per request. A recent live read can delay the start by up to 15 minutes."
         )
         .font(.caption).foregroundStyle(message == nil ? Palette.muted : Palette.amber)
       }.padding(18).panel()

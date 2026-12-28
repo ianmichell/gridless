@@ -101,7 +101,7 @@ replacement values. Dated export weeks preserve partial coverage while moving ba
 - Added five-minute site energy imports, a seven-day gap scan and weekly
   comparisons for the selected site and flow. Each manual import fetches at most one day.
 - Added a timestamp-aligned overview flow and resumable four-day history batches
-  in spare collection slots. Snapshot power is never extrapolated into energy.
+  at 30-second intervals independent of the live cadence. Snapshot power is never extrapolated into energy.
 - Validate timestamps and flow directions against the Tesla app before relying
   on household results. Opt-in site collection includes a daily history check.
 - Later, add a collapsible icon sidebar, discuss near-real-time cadence, and

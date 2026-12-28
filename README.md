@@ -89,9 +89,11 @@ charging. Dashes mean unavailable at that timestamp. Open Devices for individual
 channel timestamps, the schedule and history imports.
 
 For a bounded backfill, select a completed UK date in Devices and choose
-**Check four days ending here**. With 30 or 60 minute collection enabled,
-the dispatcher checks one day 15 minutes after each regular slot, newest first.
-The queue survives app restarts. Manual and 15-minute modes pause the queue.
+**Check four days ending here**. The dispatcher checks up to four days newest first,
+waiting 30 seconds after each check. The queue survives app restarts and runs
+independently of the live setting, even in Manual mode. Scheduled snapshots
+yield to a pending batch. Live and charger requests reserve 15 minutes. History
+reserves 30 seconds. Existing deadlines and server backoffs still apply.
 Cancel stops pending days. Each check skips a complete day and stops the batch
 on incomplete coverage or failure. The CLI equivalent for a single day is
 `gridless tesla history YYYY-MM-DD --if-missing`.
@@ -108,7 +110,7 @@ UK date. Alternatively run `.build/release/gridless tesla history YYYY-MM-DD` an
 reload with ⌘R. The plugin requests one day from Tesla's calendar history endpoint.
 For a seven-day lookback, run `.build/release/gridless tesla history YYYY-MM-DD --next-missing`.
 The date is inclusive. GridLess scans saved days newest first, requesting at most
-one day per run under the same 15-minute limit. A day qualifies for skipping
+one day per run with a 30-second history cooldown. A day qualifies for skipping
 when each recorded five-minute energy stream covers every slot. Entirely absent
 optional channels cannot be detected. To refresh a specific day or get past a
 persistent gap, omit the flag and specify the date directly. A complete week
@@ -128,7 +130,7 @@ meter import coverage. Use the recorded day picker to revisit imports offline.
 
 `.build/release/gridless tesla budget` shows the local UTC month's site read attempts.
 Append a whole number to change the monthly cap (zero pauses site reads). The initial
-cap is 3,000, just above the 2,976 reads possible in 31 days at 15-minute intervals.
+cap is 3,000 across live and historical reads. Backfills use the same allowance.
 Both sample and history requests count, including failed attempts. Rejected requests
 do not count. Changing the limit preserves usage. The counter starts with this version
 and covers one local ledger. It cannot track other installations, login, discovery,

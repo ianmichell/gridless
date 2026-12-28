@@ -15,31 +15,48 @@ extension LedgerModel {
     calendar.timeZone = zone
     guard let schedule = try? CollectionSchedule(calendar: calendar, historyHour: 4) else { return }
     siteTask = Task { [weak self] in
-      await CollectionSchedule.run(minutes: minutes) { [weak self] in
+      await ManualRequest.refreshEvery(minutes: minutes) { [weak self] in
         guard let self, !Task.isCancelled else { return false }
+        if !self.pendingSiteDays.isEmpty { return true }
         return await self.collectSite(schedule)
-      } historical: { [weak self] in
-        await self?.backfillSite()
       }
     }
   }
 
-  private func backfillSite() async {
-    guard let day = pendingSiteDays.first else { return }
-    do {
-      try await HomeFeeds.backfillSite(day: day)
-      try Task.checkCancellation()
-      guard pendingSiteDays.first == day else { return }
-      pendingSiteDays.removeFirst()
-      batchStatus = pendingSiteDays.isEmpty ? "Four-day check complete." : nil
-      await reload()
-    } catch is CancellationError { return } catch is ManualRequest.CoolingDown {
-      batchStatus = "Deferred until the next history slot."
-    } catch {
-      guard !Task.isCancelled, pendingSiteDays.first == day else { return }
-      pendingSiteDays = []
-      batchStatus = "Stopped at " + day.uk("d MMM") + ". Check site coverage and access."
-      await reload()
+  /// Restart only on explicit queue changes or launch. The persisted queue shrinks after each success.
+  func scheduleHistory() {
+    historyTask?.cancel()
+    historyTask = nil
+    batchStatus = nil
+    guard !pendingSiteDays.isEmpty else { return }
+    let dates = pendingSiteDays
+    historyTask = Task { [weak self] in
+      guard let self else { return }
+      do {
+        try await CollectionSchedule.drain(dates) { day in
+          do {
+            try await HomeFeeds.backfillSite(day: day)
+          } catch let wait as ManualRequest.CoolingDown {
+            if !Task.isCancelled {
+              self.batchStatus =
+                "Waiting until " + Date(timeIntervalSince1970: Double(wait.until)).uk("HH:mm:ss")
+                + " UK time."
+            }
+            throw wait
+          }
+          try Task.checkCancellation()
+          guard self.pendingSiteDays.first == day else { throw CancellationError() }
+          self.pendingSiteDays.removeFirst()
+          self.batchStatus = self.pendingSiteDays.isEmpty ? "History check complete." : nil
+          await self.reload()
+        }
+      } catch {
+        guard !Task.isCancelled, let day = self.pendingSiteDays.first else { return }
+        self.pendingSiteDays = []
+        self.batchStatus =
+          "Stopped at " + day.uk("d MMM") + ". Check coverage, budget and site access."
+        await self.reload()
+      }
     }
   }
 

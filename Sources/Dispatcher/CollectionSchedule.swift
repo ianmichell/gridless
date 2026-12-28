@@ -28,25 +28,33 @@ public struct CollectionSchedule: Sendable {
 }
 
 extension CollectionSchedule {
-  /// Reserve the regular slot for snapshots or daily checks. Only longer intervals
-  /// have space for one optional historical read between two regular operations.
-  public static func run(
-    minutes: Int, isolation: isolated (any Actor)? = #isolation,
-    pause: @Sendable (Int) async throws -> Void = { try await Task.sleep(for: .seconds($0 * 60)) },
-    regular: () async -> Bool, historical: () async -> Void
-  ) async {
-    guard [15, 30, 60].contains(minutes) else { return }
-    do {
-      while !Task.isCancelled {
-        guard await regular() else { return }
-        try await pause(15)
+  /// Short manual batches share the source reservation and server deadline.
+  /// A refused reservation has not contacted the provider. Only retry that case.
+  public static let historySpacing: Int64 = 30
+
+  /// Process at most four pages. Stop on cancellation, incomplete coverage or any provider error.
+  public static func drain(
+    _ dates: [Date], isolation: isolated (any Actor)? = #isolation,
+    now: () -> Int64 = { Int64(Date().timeIntervalSince1970) },
+    pause: (Int64) async throws -> Void = { try await Task.sleep(for: .seconds($0)) },
+    read: (Date) async throws -> Void
+  ) async throws {
+    guard dates.count <= 4 else { throw DispatchFailure.invalidSchedule }
+    for (index, day) in dates.enumerated() {
+      try Task.checkCancellation()
+      if index > 0 { try await pause(historySpacing) }
+      while true {
         try Task.checkCancellation()
-        if minutes > 15 {
-          await historical()
-          try await pause(minutes - 15)
+        do {
+          try await read(day)
+          break
+        } catch let blocked as ManualRequest.CoolingDown {
+          let delay = blocked.until.subtractingReportingOverflow(now())
+          guard !delay.overflow, (1...900).contains(delay.partialValue) else { throw blocked }
+          try await pause(delay.partialValue)
         }
       }
-    } catch { return }
+    }
   }
 
   /// A manual batch covers at most four local days, newest first.

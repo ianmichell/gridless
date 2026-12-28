@@ -91,7 +91,9 @@ public enum TeslaCommands: CommandPlugin {
         if context.interactiveOutput { print("Already complete. No site request made.") }
         return
       }
-      try await ManualRequest.run(for: source, budget: store) {
+      try await ManualRequest.run(
+        for: source, budget: store, cooldown: CollectionSchedule.historySpacing
+      ) {
         do {
           try await dispatcher.pull(source, window: window, resume: false)
         } catch HistoryIssue.rowCount(let count) {

@@ -20,6 +20,7 @@ final class LedgerModel {
   var pendingSiteDays = UserDefaults.standard.array(forKey: "pendingSiteDays") as? [Date] ?? [] {
     didSet { UserDefaults.standard.set(pendingSiteDays, forKey: "pendingSiteDays") }
   }
+  var historyTask: Task<Void, Never>?
   var batchStatus: String?
   var siteTask: Task<Void, Never>?
   var siteStatus: String?
@@ -30,7 +31,10 @@ final class LedgerModel {
     }
   }
 
-  init() { scheduleSite() }
+  init() {
+    scheduleHistory()
+    scheduleSite()
+  }
 
   var frequency = UserDefaults.standard.integer(forKey: "refreshMinutes") {
     didSet { UserDefaults.standard.set(frequency, forKey: "refreshMinutes") }
