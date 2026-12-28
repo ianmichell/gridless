@@ -282,7 +282,7 @@ import Testing
   #expect(flow.charge == nil)
 }
 
-@MainActor @Test func flowArrowsRespectWholeWattDisplayPrecision() {
+@Test func flowArrowsRespectWholeWattDisplayPrecision() {
   #expect(PowerPaths.visiblePower(nil) == nil)
   #expect(PowerPaths.visiblePower(-0.009) == nil)
   #expect(PowerPaths.visiblePower(0.49) == nil)

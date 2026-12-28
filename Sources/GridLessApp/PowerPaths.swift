@@ -7,7 +7,7 @@ struct PowerPaths: View {
   let reduced: Bool
 
   /// Suppress arrows when the displayed whole-watt value rounds to zero.
-  static func visiblePower(_ watts: Double?) -> Double? {
+  nonisolated static func visiblePower(_ watts: Double?) -> Double? {
     guard let watts, abs(watts) >= 0.5 else { return nil }
     return watts
   }
