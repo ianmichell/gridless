@@ -116,6 +116,7 @@ struct SiteHistory: View {
           "Home is the sum of its three supplies. Battery charge and grid export use complete components when direct totals are absent. A dash means missing or incomplete data."
         ).font(.caption).foregroundStyle(Palette.muted)
       }.padding(20).panel()
+      SiteWeek(data: data, day: day)
     }
   }
 

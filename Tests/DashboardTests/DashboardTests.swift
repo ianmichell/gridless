@@ -236,3 +236,23 @@ import Testing
   #expect(full.chargeKWh == 0.49)
   #expect(full.exportKWh == nil)
 }
+
+@Test func weekPreservesGapsAndSiteIdentityOverSpringClockChange() throws {
+  var calendar = Calendar(identifier: .gregorian)
+  calendar.timeZone = try #require(TimeZone(identifier: "Europe/London"))
+  let source = try Source("site", id: UUID())
+  let device = UUID()
+  func entry(_ start: Int64, _ feed: Source, _ id: UUID) -> SiteDay {
+    SiteDay(id: .init(source: feed, device: id, start: start), samples: [], seconds: 86400)
+  }
+  let sunday = try GridWeek.anchor("2024-03-31")
+  let end = entry(sunday + 23 * 3600, source, device)
+  let days = try [
+    end, entry(sunday, source, device), entry(sunday - 86400, source, UUID()),
+    entry(sunday - 172800, Source("other", id: source.id), device),
+  ]
+  let week = end.week(in: days, calendar: calendar)
+  #expect(week.count == 7)
+  #expect(week.compactMap { $0.day?.id } == [days[1].id, end.id])
+  #expect(week.first?.date.timeIntervalSince1970 == Double(sunday - 5 * 86400))
+}

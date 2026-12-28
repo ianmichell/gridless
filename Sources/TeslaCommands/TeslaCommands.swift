@@ -11,7 +11,8 @@ import TeslaPlugin
 public enum TeslaCommands: CommandPlugin {
   public static let provider: any Plugin.Type = Tesla.self
   public static let commands = [
-    "setup": "", "check": "", "sample": "", "history": "YYYY-MM-DD", "budget": "[monthly-attempts]",
+    "setup": "", "check": "", "sample": "", "history": "YYYY-MM-DD [--next-missing]",
+    "budget": "[monthly-attempts]",
   ]
   public static let sampleTargets: [SampleTarget] = [.load, .live]
 
@@ -23,7 +24,8 @@ public enum TeslaCommands: CommandPlugin {
   }
 
   public static func run(_ args: [String], context: CommandContext) async throws {
-    let history = args.count == 2 && args.first == "history"
+    let scan = args.count == 3 && args.last == "--next-missing"
+    let history = (args.count == 2 || scan) && args.first == "history"
     let budget = args.first == "budget" && (1...2).contains(args.count)
     guard args == ["check"] || budget || history || args == ["setup"] || args == ["sample"] else {
       throw RoutingError.unknownCommand
@@ -68,7 +70,21 @@ public enum TeslaCommands: CommandPlugin {
     let dispatcher = try Dispatcher(catalog: context.catalog, sink: store, concurrency: 1)
     let source = try await dispatcher.register(plugin, id: saved.id)
     if history {
-      let window = try Tesla.day(args[1])
+      let end = try Tesla.day(args[1])
+      let window: Range<Int64>
+      if scan {
+        let week = try GridWeek(endingOn: GridWeek.anchor(args[1]))
+        guard let gap = try await SiteCoverage.nextGap(in: week, source: source, store: store)
+        else {
+          if context.interactiveOutput {
+            print("All recorded channels cover seven days. No site request made.")
+          }
+          return
+        }
+        window = gap
+      } else {
+        window = end
+      }
       try await ManualRequest.run(for: source, budget: store) {
         do {
           try await dispatcher.pull(source, window: window, resume: false)
@@ -85,7 +101,8 @@ public enum TeslaCommands: CommandPlugin {
         }
       }
       if context.interactiveOutput {
-        print("Saved site energy · " + args[1] + " · Europe/London")
+        let noon = Date(timeIntervalSince1970: Double(window.lowerBound + 43200))
+        print("Saved site energy · " + String(noon.ISO8601Format().prefix(10)) + " · Europe/London")
         let rows = try await store.measurements(in: window).filter {
           $0.source == source && $0.observation.quantity.metric == .electricalEnergy
             && $0.observation.quantity.seconds == 300

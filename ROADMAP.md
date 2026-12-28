@@ -98,6 +98,8 @@ replacement values. Dated export weeks preserve partial coverage while moving ba
 
 - Implemented manual site snapshots through the dispatcher and a dashboard card
   for home, solar, grid, battery power and charge level. Tested with fixtures.
+- Added five-minute site energy imports, a seven-day gap scan and weekly
+  comparisons for the selected site and flow. Each manual import fetches at most one day.
 - Validate timestamps and flow directions against the Tesla app before relying
   on household results. No automated Tesla reads yet.
 - Later, add a collapsible icon sidebar, discuss near-real-time cadence, and

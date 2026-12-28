@@ -77,6 +77,18 @@ the site grid estimate to the supplier meter totals.
 After the first site sample, choose **Devices → Import site history** and a completed
 UK date. Alternatively run `.build/release/gridless tesla history YYYY-MM-DD` and
 reload with ⌘R. The plugin requests one day from Tesla's calendar history endpoint.
+For a seven-day lookback, run `.build/release/gridless tesla history YYYY-MM-DD --next-missing`.
+The date is inclusive. GridLess scans saved days newest first, requesting at most
+one day per run under the same 15-minute limit. A day qualifies for skipping
+when each recorded five-minute energy stream covers every slot. Entirely absent
+optional channels cannot be detected. To refresh a specific day or get past a
+persistent gap, omit the flag and specify the date directly. A complete week
+uses no request allowance.
+
+Under Devices, choose a recorded day to see the seven days ending on that date.
+Switch between home consumption, solar and grid import. Weekly totals and daily
+averages require seven complete days from the same site and source.
+
 The ledger stores each five-minute bucket as reported in Wh. The site chart
 shows Wh at that resolution. The dashboard computes kWh totals only for complete
 channels (276, 288 or 300 slots depending on UK clock changes). Home supply components and site totals can overlap. GridLess never adds these
