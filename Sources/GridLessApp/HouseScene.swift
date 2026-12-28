@@ -1,7 +1,6 @@
 import SwiftUI
 
-/// An illustrative grid boundary. Arrows describe the two measured directions over a day.
-/// Nothing here infers instantaneous power, generation or battery state.
+/// Static artwork for the power scene. Dynamic paths are drawn on a separate layer.
 struct HouseScene: View {
   var body: some View {
     Canvas { context, size in
@@ -85,38 +84,6 @@ struct HouseScene: View {
         facet([x, y - h, x - 10, y - 6, x, y - 2], Palette.mint.opacity(0.63))
         facet([x, y - h, x + 10, y - 6, x, y - 2], Palette.mint.opacity(0.27))
       }
-      for (y, tint) in [(94.0, Palette.mint), (134.0, Palette.amber)] {
-        stroke([153, y, 369, y], tint.opacity(0.14), 7)
-        stroke([153, y, 369, y], tint, 1.6)
-        let x = y == 94 ? 369.0 : 153.0
-        let dx = y == 94 ? -9.0 : 9.0
-        stroke([x + dx, y - 5, x, y, x + dx, y + 5], tint, 2.4)
-      }
     }.accessibilityHidden(true)
-  }
-}
-
-struct BoundaryDiagram: View {
-  let energy: EnergyBin
-  let inspect: (Flow) -> Void
-  var body: some View {
-    GeometryReader { geo in
-      let scale = min(geo.size.width / 600, geo.size.height / 225)
-      ZStack {
-        HouseScene()
-        ForEach(Flow.allCases) { kind in
-          Button {
-            inspect(kind)
-          } label: {
-            VStack(spacing: 2) {
-              Text(kind.rawValue.uppercased()).eyebrow()
-              Text(energy[kind].amount + " kWh").font(
-                .system(size: min(24, 19 * scale), weight: .semibold, design: .rounded)
-              ).foregroundStyle(kind.tint)
-            }.padding(.horizontal, 4)
-          }.buttonStyle(.plain).offset(x: -39 * scale, y: (kind == .incoming ? -47 : 51) * scale)
-        }
-      }
-    }.aspectRatio(600 / 225, contentMode: .fit)
   }
 }

@@ -8,18 +8,20 @@ public struct Tesla: PollPlugin {
   public static let discriminator = "tesla"
   let point: MeasurementPoint
   private let loadOnly: Bool
+  private let chargerOnly: Bool
   private let site: UInt64
   private let token: @Sendable () async throws -> String
   private let fetch: HTTPClient.Fetch
 
   public init(
-    point: MeasurementPoint, site: UInt64, loadOnly: Bool = false,
+    point: MeasurementPoint, site: UInt64, loadOnly: Bool = false, chargerOnly: Bool = false,
     token: @escaping @Sendable () async throws -> String,
     fetch: @escaping HTTPClient.Fetch = HTTPClient().fetch
   ) {
     self.point = point
     self.site = site
     self.loadOnly = loadOnly
+    self.chargerOnly = chargerOnly
     self.token = token
     self.fetch = fetch
   }
@@ -63,6 +65,7 @@ public struct Tesla: PollPlugin {
 
   /// Read one site snapshot. Missing channels are never filled with zero. Never infer energy from a single sample.
   public func poll() async throws -> [Observation] {
+    if chargerOnly { return try await chargerPower() }
     let payload = try JSONDecoder().decode(Status.self, from: await siteStatus()).response
     let parser = ISO8601DateFormatter()
     parser.formatOptions = [.withInternetDateTime, .withFractionalSeconds]

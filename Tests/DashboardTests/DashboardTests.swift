@@ -271,7 +271,10 @@ import Testing
     row("solar", 100, 98, source), row("load", 200, 99, Source("other", id: source.id)),
     row("battery", -750, 100, source), row("site-grid", 0, 100, source),
   ]
-  let flow = try #require(SiteSnapshot(rows))
+  let charger = try row("ev-charging", 7000, 110, source)
+  let flow = try #require(SiteSnapshot(rows + [charger]))
+  #expect(flow.charger?.quantity.value == 7000)
+  #expect(flow.date.timeIntervalSince1970 == 100)
   #expect(flow.watts("solar") == nil)
   #expect(flow.watts("load") == nil)
   #expect(flow.watts("battery") == -750)

@@ -62,3 +62,25 @@ private func siteFixture(_ fields: String, loadOnly: Bool = false) throws -> Tes
     try await siteFixture(#""load_power":1,"percentage_charged":101"#).poll()
   }
 }
+
+@Test func chargerReadUsesOnlySiteEndpointAndRejectsIncompleteTotals() async throws {
+  func fixture(_ fields: String) throws -> Tesla {
+    try Tesla(
+      point: MeasurementPoint(
+        device: Device(id: UUID(), category: "distribution"), channel: "load"),
+      site: 42, chargerOnly: true, token: { "fixture" },
+      fetch: { request in
+        #expect(request.url?.path == "/api/1/energy_sites/42/charger_live_status")
+        #expect(request.httpMethod == "GET")
+        return Data(#"{"response":{\#(fields)}}"#.utf8)
+      })
+  }
+  let sum = try await fixture(
+    #""wall_connectors":[{"wall_connector_power":123}],"wall_boxes":[{"charger_power_watts":1100}]"#
+  ).poll()
+  #expect(sum.map(\.quantity) == [.power(watts: 1223)])
+  #expect(sum.first?.origin == .derived)
+  await #expect(throws: (any Error).self) {
+    try await fixture(#""wall_connectors":[{"wall_connector_power":0},{}]"#).poll()
+  }
+}

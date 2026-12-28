@@ -14,7 +14,7 @@ public enum TeslaCommands: CommandPlugin {
     "setup": "", "check": "", "sample": "", "history": "YYYY-MM-DD [--next-missing|--if-missing]",
     "budget": "[monthly-attempts]",
   ]
-  public static let sampleTargets: [SampleTarget] = [.load, .live]
+  public static let sampleTargets: [SampleTarget] = [.load, .live, .charger]
 
   struct Connection: Codable {
     let id: UUID
@@ -54,6 +54,7 @@ public enum TeslaCommands: CommandPlugin {
       device: Device(id: saved.id, category: "distribution"), channel: "load")
     let plugin = Tesla(
       point: point, site: saved.site, loadOnly: context.sampleTarget == .load,
+      chargerOnly: context.sampleTarget == .charger,
       token: { try await accessToken(keychain, oauth: saved.oauth == true) })
     let store = try Store(at: context.database)
     var setting: Int?

@@ -9,7 +9,7 @@ extension Reading {
     else { return false }
     switch sample.point.channel {
     case "battery": return [.stateOfCharge, .activePower].contains(sample.quantity.metric)
-    case "solar", "site-grid", "load": return sample.quantity.metric == .activePower
+    case "solar", "site-grid", "load", "ev-charging": return sample.quantity.metric == .activePower
     default: return false
     }
   }
@@ -32,6 +32,7 @@ struct SiteCard: View {
         Label("Site power", systemImage: "bolt.house.fill").font(.headline).foregroundStyle(
           Palette.mint)
         Spacer()
+        Button("Read charger") { Task { await sample(charger: true) } }.disabled(sampling)
         Button(sampling ? "Reading…" : "Read site") { Task { await sample() } }.disabled(sampling)
       }
       if data.siteRows.isEmpty {
@@ -62,13 +63,13 @@ struct SiteCard: View {
     }.padding(18).frame(maxWidth: .infinity, alignment: .leading)
   }
 
-  private func sample() async {
+  private func sample(charger: Bool = false) async {
     guard !sampling else { return }
     sampling = true
     defer { sampling = false }
     message = nil
     do {
-      try await HomeFeeds.sampleSite()
+      try await HomeFeeds.sampleSite(charger: charger)
       await model.reload()
     } catch is MonthlyAllowance.Exhausted {
       message = "Monthly site read limit reached. No request sent."
@@ -111,6 +112,7 @@ private struct SiteReading: View {
     let sample = reading.observation
     let value = sample.quantity.value
     switch sample.point.channel {
+    case "ev-charging": return "EV charger"
     case "solar": return value < 0 ? "Solar draw" : "Solar"
     case "site-grid": return value == 0 ? "Grid idle" : value > 0 ? "Grid import" : "Grid export"
     case "battery":

@@ -77,7 +77,13 @@ switch collection to Manual. Site collection is independent of Octopus refresh.
 After a CLI read, reload the app with ⌘R. Site power appears on Overview after the
 first saved reading. The dashboard currently also requires verified meter history.
 
-The Overview power flow shows the newest snapshot from one source and device.
+The Overview power flow combines an illustrated site and dated meter totals.
+Moving dots show direction only, using the newest snapshot from one source and device.
+Motion stops after an hour or with Reduce Motion enabled. Devices → Read charger
+or `gridless tesla sample charger` makes one separate [charger status read](https://developer.tesla.com/docs/fleet-api/endpoints/energy)
+under the shared cooldown. Its timestamp is local receipt time. Multiple connectors
+are combined only if every reported connector has power. The charger is a separate
+measurement and is never added to home load. Missing charger data stays blank.
 An arrow towards the home indicates supply, an arrow away indicates export or
 charging. Dashes mean unavailable at that timestamp. Open Devices for individual
 channel timestamps, the schedule and history imports.

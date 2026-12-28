@@ -3,12 +3,11 @@ import SwiftUI
 
 /// Card identity is persisted independently of placement or the names of devices.
 enum HomeCard: String, Identifiable, CaseIterable {
-  case site, climate, usage, grid, weather, devices, prices
+  case site, climate, usage, weather, devices, prices
   var id: Self { self }
   var title: String {
     switch self {
-    case .site: "Site power"
-    case .grid: "Grid connection"
+    case .site: "Power flow"
     case .climate: "Heating"
     case .usage: "Electricity trend"
     case .weather: "Weather"
@@ -29,7 +28,7 @@ struct Overview: View {
 
   var body: some View {
     let active = HomeCard.allCases.filter {
-      !model.hidden.contains($0.rawValue) && ($0 != .site || !data.siteRows.isEmpty)
+      !model.hidden.contains($0.rawValue)
     }
     let extra = min(110, max(0, height - 925) * 0.24)
     VStack(spacing: 16) {
@@ -44,7 +43,8 @@ struct Overview: View {
       }
       ForEach(Array(stride(from: 0, to: active.count, by: 2)), id: \.self) { index in
         let pair = index + 1 < active.count
-        let cardHeight: CGFloat = index == 0 ? 355 + extra : 293 + extra
+        let cardHeight: CGFloat =
+          active[index] == .site ? 405 + extra : index == 0 ? 355 + extra : 293 + extra
         GeometryReader { geo in
           HStack(spacing: 16) {
             card(active[index]).frame(width: pair ? (geo.size.width - 16) * 0.57 : geo.size.width)
@@ -59,36 +59,7 @@ struct Overview: View {
     Group {
       switch item {
       case .site:
-        if let snapshot = SiteSnapshot(data.siteRows) {
-          SiteFlow(snapshot: snapshot) { go(.devices) }
-        }
-      case .grid:
-        VStack(alignment: .leading, spacing: 6) {
-          CardHeader(title: item.title, icon: "bolt.fill", tint: Palette.mint) { go(.electricity) }
-          if let reading = data.demand {
-            TimelineView(.periodic(from: .now, by: 30)) { tick in
-              DemandLabel(observation: reading.observation, now: tick.date)
-            }
-          } else {
-            Text("Refresh sensors to request grid demand").foregroundStyle(Palette.muted).font(
-              .caption)
-          }
-          BoundaryDiagram(energy: data.total(data.interval(data.latest, period: .day))) {
-            inspect(data.latest, $0)
-          }
-          .frame(maxWidth: .infinity, maxHeight: .infinity)
-          HStack {
-            Label("Grid", systemImage: "powerplug").fontWeight(.medium)
-            Spacer()
-            Text("Energy · " + data.latest.uk("d MMM yyyy")).foregroundStyle(Palette.muted)
-            Spacer()
-            Label("Home", systemImage: "house").fontWeight(.medium)
-          }.font(.caption)
-        }.padding(20).frame(maxWidth: .infinity, maxHeight: .infinity)
-          .background(
-            RadialGradient(
-              colors: [Palette.mint.opacity(0.105), .clear], center: .trailing, startRadius: 10,
-              endRadius: 420))
+        SiteFlow(data: data, details: { go(.devices) }) { inspect(data.latest, $0) }
       case .climate:
         ClimateCard(rows: data.temperatures) { go(.heating) }
       case .usage:

@@ -23,7 +23,7 @@ public struct CommandContext: Sendable {
 
 /// Shared sampling vocabulary. Adapters advertise only the targets they support.
 public enum SampleTarget: String, Sendable, Codable {
-  case `import`, `export`, load, live
+  case `import`, `export`, load, live, charger
 }
 
 extension CommandPlugin {

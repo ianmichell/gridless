@@ -112,7 +112,7 @@ struct OctopusSample: Codable {
     switch target {
     case .import, .live: direction = .inbound
     case .export: direction = .outbound
-    case .load: throw RoutingError.invalidTarget
+    case .load, .charger: throw RoutingError.invalidTarget
     }
     if let alias {
       let meter = try load(file(in: root, name: alias))

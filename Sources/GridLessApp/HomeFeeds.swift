@@ -16,8 +16,8 @@ enum HomeFeeds {
 
   static let siteProvider = TeslaCommands.provider.discriminator
 
-  static func sampleSite() async throws {
-    try await runSite(["sample", "live"])
+  static func sampleSite(charger: Bool = false) async throws {
+    try await runSite(["sample", charger ? "charger" : "live"])
   }
 
   static func siteHistory(day: Date, nextMissing: Bool = false) async throws {
