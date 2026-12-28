@@ -14,7 +14,7 @@ let package = Package(
     .executableTarget(
       name: "GridLessApp",
       dependencies: [
-        "GridLessStorage", "GridLessCore", "WeatherPlugin", "Dispatcher", "CommandAPI",
+        "GridLessStorage", "GridLessCore", "WeatherPlugin", "Dispatcher", "CommandAPI", "PluginAPI",
         "OctopusCommands", "TeslaCommands",
       ]),
     .testTarget(

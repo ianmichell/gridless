@@ -14,10 +14,14 @@ extension LedgerModel {
     var calendar = Calendar(identifier: .gregorian)
     calendar.timeZone = zone
     guard let schedule = try? CollectionSchedule(calendar: calendar, historyHour: 4) else { return }
+    var first = true
     siteTask = Task { [weak self] in
       await ManualRequest.refreshEvery(minutes: minutes) { [weak self] in
         guard let self, !Task.isCancelled else { return false }
-        if !self.pendingSiteDays.isEmpty { return true }
+        if first {
+          first = false
+          if !self.pendingSiteDays.isEmpty { return true }
+        }
         return await self.collectSite(schedule)
       }
     }
@@ -33,7 +37,7 @@ extension LedgerModel {
     historyTask = Task { [weak self] in
       guard let self else { return }
       do {
-        try await CollectionSchedule.drain(dates) { day in
+        try await CollectionSchedule.historyQueue(dates) { day in
           do {
             try await HomeFeeds.backfillSite(day: day)
           } catch let wait as ManualRequest.CoolingDown {
@@ -48,11 +52,13 @@ extension LedgerModel {
           guard self.pendingSiteDays.first == day else { throw CancellationError() }
           self.pendingSiteDays.removeFirst()
           self.batchStatus = self.pendingSiteDays.isEmpty ? "History check complete." : nil
-          await self.reload()
+          if self.pendingSiteDays.isEmpty || self.pendingSiteDays.count.isMultiple(of: 16) {
+            await self.reload()
+          }
         }
       } catch {
         guard !Task.isCancelled, let day = self.pendingSiteDays.first else { return }
-        self.pendingSiteDays = []
+        self.historyTask = nil
         self.batchStatus =
           "Stopped at " + day.uk("d MMM") + ". Check coverage, budget and site access."
         await self.reload()
@@ -67,7 +73,9 @@ extension LedgerModel {
     do {
       switch work {
       case .snapshot:
-        try await HomeFeeds.sampleSite()
+        try await CollectionSchedule.drain([Date()]) { _ in
+          try await HomeFeeds.sampleSite()
+        }
       case .history(let end):
         try await HomeFeeds.siteHistory(day: end, nextMissing: true)
         defaults.set(end, forKey: key)

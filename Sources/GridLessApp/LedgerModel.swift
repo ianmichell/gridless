@@ -1,5 +1,6 @@
 import Dispatcher
 import Foundation
+import PluginAPI
 import WeatherPlugin
 
 /// A shared read model for the dashboard and its menu bar companion.
@@ -12,6 +13,7 @@ final class LedgerModel {
   var navigation = UUID()
   var updating = false
   var feedMessage: String?
+  private var sensorsStopped = false
   var place = Weather.Place.saved
   var weather: Weather.Report?
   var weatherError: String?
@@ -67,7 +69,7 @@ final class LedgerModel {
     await ManualRequest.refreshEvery(minutes: frequency) {
       if updating { return true }
       await refreshSensors()
-      if feedMessage != nil {
+      if sensorsStopped {
         frequency = 0
         return false
       }
@@ -99,6 +101,7 @@ final class LedgerModel {
     updating = true
     feedMessage = nil
     defer { updating = false }
+    sensorsStopped = false
     var feed = HomeFeeds.Feed.power
     do {
       try await ManualRequest.series([HomeFeeds.Feed.power, .heating]) { next in
@@ -112,10 +115,20 @@ final class LedgerModel {
         "Please wait until " + Date(timeIntervalSince1970: Double(cooldown.until)).uk("HH:mm:ss")
         + " UK time before refreshing."
     } catch {
+      // A transient heating failure must not turn off independent grid demand.
+      // Stop for authentication or throttling failures shared by both feeds.
+      sensorsStopped = feed == .power || Self.sharedFeedFailure(error)
       feedMessage =
         feed.rawValue
         + " unavailable. Check the feed and Keychain access. Saved readings are retained."
     }
+  }
+
+  static func sharedFeedFailure(_ error: Error) -> Bool {
+    if case ProviderError.http(let status, _) = error {
+      return [401, 403, 429].contains(status)
+    }
+    return false
   }
 
   func choose(_ town: Weather.Place) async {

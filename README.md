@@ -60,6 +60,10 @@ Run `.build/release/gridless tesla check` for an offline Keychain check.
 Existing manual tokens still work until reconnected. No access token or site ID is
 needed at the prompt.
 
+Run `.build/release/gridless tesla equipment` to check site installation date
+and reported equipment models. This uses one site read and does not request
+vehicle access or display serial numbers.
+
 Choose **Devices → Read site** or run `.build/release/gridless tesla sample live`.
 Both request one [site snapshot](https://developer.tesla.com/docs/fleet-api/endpoints/energy)
 through the dispatcher with a shared 15-minute cooldown. Check [Fleet API billing](https://developer.tesla.com/docs/fleet-api/billing-and-limits)
@@ -91,8 +95,11 @@ channel timestamps, the schedule and history imports.
 For a bounded backfill, select a completed UK date in Devices and choose
 **Check four days ending here**. The dispatcher checks up to four days newest first,
 waiting 30 seconds after each check. The queue survives app restarts and runs
-independently of the live setting, even in Manual mode. Scheduled snapshots
-yield to a pending batch. Live and charger requests reserve 15 minutes. History
+independently of the live setting, even in Manual mode. On launch, a pending batch takes the first site slot.
+Scheduled snapshots continue during longer queues. The dispatcher handles a
+finite installation queue as successive four-day batches, newest first, with
+the same spacing across batch boundaries. Successful days leave the queue.
+A stopped queue can be resumed or cancelled in Devices. Live and charger requests reserve 15 minutes. History
 reserves 30 seconds. Existing deadlines and server backoffs still apply.
 Cancel stops pending days. Each check skips a complete day and stops the batch
 on incomplete coverage or failure. The CLI equivalent for a single day is

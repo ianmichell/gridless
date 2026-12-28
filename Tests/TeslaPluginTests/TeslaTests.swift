@@ -84,3 +84,16 @@ private func siteFixture(_ fields: String, loadOnly: Bool = false) throws -> Tes
     try await fixture(#""wall_connectors":[{"wall_connector_power":0},{}]"#).poll()
   }
 }
+
+@Test func equipmentReportsModelsWithoutIdentifiers() async throws {
+  let site = try Tesla(
+    point: MeasurementPoint(device: Device(id: UUID(), category: "distribution"), channel: "load"),
+    site: 42, token: { "fixture" },
+    fetch: { request in
+      #expect(request.url?.path == "/api/1/energy_sites/42/site_info")
+      return Data(
+        #"{"response":{"site_name":"private","components":{"batteries":[{"part_name":"Powerwall 3","din":"sensitive"}]},"installation_date":"2025-04-03T00:00:00Z"}}"#
+          .utf8)
+    })
+  #expect(try await site.equipment() == ["Battery · Powerwall 3", "Installed · 2025-04-03"])
+}

@@ -238,3 +238,25 @@ func manualThrottlingPersistsWithoutRetrying(_ hint: String) async throws {
     #expect(try await store.nextAttempt(for: source) == start + 930)
   }
 }
+
+@Test func installationQueuePreservesSpacingAcrossBatchesAndStopsAtFirstGap() async throws {
+  let dates = (1...9).reversed().map { Date(timeIntervalSince1970: Double($0 * 86400)) }
+  var reads: [Date] = []
+  var waits: [Int64] = []
+  do {
+    try await CollectionSchedule.historyQueue(
+      dates, pause: { waits.append($0) },
+      read: { day in
+        reads.append(day)
+        if day == dates[5] { throw ProviderError.invalidPage }
+      })
+    Issue.record("Expected the first incomplete page to stop the queue")
+  } catch ProviderError.invalidPage {}
+  #expect(reads == Array(dates.prefix(6)))
+  #expect(waits == [30, 30, 30, 30, 30])
+  await #expect(throws: DispatchFailure.invalidSchedule) {
+    try await CollectionSchedule.historyQueue([dates[0], dates[0]]) { _ in
+      Issue.record("Duplicate dates must not reach the provider")
+    }
+  }
+}

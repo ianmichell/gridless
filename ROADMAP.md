@@ -152,3 +152,15 @@ replacement values. Dated export weeks preserve partial coverage while moving ba
 See the [insight model catalogue](docs/insight-models.md) for candidate baselines,
 evaluation criteria and data requirements. Defer training until telemetry is
 complete and consistently sampled. Prioritise consumption trends over automation.
+
+## Vehicle presence and charging
+
+- The site equipment command reports available battery, gateway and charger model
+  names and the installation date. It does not discover local IP addresses.
+- Later, record an explicit plug connection event separately from charging power.
+  Show a car and cable on the overview while connected, including when scheduled,
+  paused or full. Only animate power while it is flowing. Distinguish unknown and
+  stale connection states. Do not infer vehicle identity from a charger reading.
+- Keep any future vehicle telemetry separately authorised and read-only. Do not
+  wake parked vehicles. Use synthetic fixtures for connected idle, charging,
+  disconnected and stale data.

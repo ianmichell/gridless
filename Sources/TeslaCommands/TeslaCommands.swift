@@ -11,7 +11,8 @@ import TeslaPlugin
 public enum TeslaCommands: CommandPlugin {
   public static let provider: any Plugin.Type = Tesla.self
   public static let commands = [
-    "setup": "", "check": "", "sample": "", "history": "YYYY-MM-DD [--next-missing|--if-missing]",
+    "equipment": "", "setup": "", "check": "", "sample": "",
+    "history": "YYYY-MM-DD [--next-missing|--if-missing]",
     "budget": "[monthly-attempts]",
   ]
   public static let sampleTargets: [SampleTarget] = [.load, .live, .charger]
@@ -28,7 +29,10 @@ public enum TeslaCommands: CommandPlugin {
     let missing = args.count == 3 && args.last == "--if-missing"
     let history = (args.count == 2 || scan || missing) && args.first == "history"
     let budget = args.first == "budget" && (1...2).contains(args.count)
-    guard args == ["check"] || budget || history || args == ["setup"] || args == ["sample"] else {
+    guard
+      args == ["equipment"] || args == ["check"] || budget || history || args == ["setup"]
+        || args == ["sample"]
+    else {
       throw RoutingError.unknownCommand
     }
     let file = context.root.appendingPathComponent("Tesla.plist")
@@ -71,6 +75,17 @@ public enum TeslaCommands: CommandPlugin {
     }
     let dispatcher = try Dispatcher(catalog: context.catalog, sink: store, concurrency: 1)
     let source = try await dispatcher.register(plugin, id: saved.id)
+    if args == ["equipment"] {
+      let labels = try await ManualRequest.run(
+        for: source, budget: store, cooldown: CollectionSchedule.historySpacing
+      ) {
+        try await dispatcher.read(source, using: Tesla.self) { try await $0.equipment() }
+      }
+      if context.interactiveOutput {
+        print(labels.isEmpty ? "No equipment models reported." : labels.joined(separator: "\n"))
+      }
+      return
+    }
     if history {
       let end = try Tesla.day(args[1])
       let window: Range<Int64>

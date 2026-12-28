@@ -60,6 +60,9 @@ struct SiteHistory: View {
         HStack {
           if let next = model.pendingSiteDays.first {
             Text("Next · " + next.uk("d MMM yyyy") + " · \(model.pendingSiteDays.count) remaining")
+            if model.historyTask == nil {
+              Button("Resume") { model.scheduleHistory() }
+            }
             Button("Cancel batch") {
               model.pendingSiteDays = []
               model.scheduleHistory()

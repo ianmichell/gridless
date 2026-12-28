@@ -64,3 +64,23 @@ extension CollectionSchedule {
     }
   }
 }
+
+extension CollectionSchedule {
+  /// A finite installation history is a sequence of independently checkpointed
+  /// manual batches. Never create an open-ended crawl or burst after wake.
+  public static func historyQueue(
+    _ dates: [Date], isolation: isolated (any Actor)? = #isolation,
+    pause: (Int64) async throws -> Void = { try await Task.sleep(for: .seconds($0)) },
+    read: (Date) async throws -> Void
+  ) async throws {
+    guard dates.count <= 366, zip(dates, dates.dropFirst()).allSatisfy({ $0 > $1 }) else {
+      throw DispatchFailure.invalidSchedule
+    }
+    for start in stride(from: 0, to: dates.count, by: 4) {
+      try Task.checkCancellation()
+      if start > 0 { try await pause(historySpacing) }
+      try await drain(
+        Array(dates[start...].prefix(4)), isolation: isolation, pause: pause, read: read)
+    }
+  }
+}
