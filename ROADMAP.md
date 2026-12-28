@@ -38,7 +38,7 @@ Each milestone should be reviewable independently. Update the status and handoff
 SQLite v3 uses [immutable events](docs/events.md). The [Octopus commands](docs/octopus.md)
 support named import and export meters, weekly backfill, terminal reports, verification of
 agreement history and published unit prices. Unknown historical sources remain isolated.
-Import and GraphQL agreement discovery were live-tested. The standard rate series was empty. All four published EV tariff bands were fetched and cached. Mapping bands to billed intervals remains open.  No automatic Tesla polling.
+Import and GraphQL agreement discovery were live-tested. The standard rate series was empty. All four published EV tariff bands were fetched and cached. Mapping bands to billed intervals remains open.  Site collection is separately opt-in.
 
 Next, plan incremental collection with explicit control over request frequency. Keep the
 week limit until agreed otherwise. Consider meter changes and historical direction corrections
@@ -101,7 +101,7 @@ replacement values. Dated export weeks preserve partial coverage while moving ba
 - Added five-minute site energy imports, a seven-day gap scan and weekly
   comparisons for the selected site and flow. Each manual import fetches at most one day.
 - Validate timestamps and flow directions against the Tesla app before relying
-  on household results. No automated Tesla reads yet.
+  on household results. Opt-in site collection includes a daily history check.
 - Later, add a collapsible icon sidebar, discuss near-real-time cadence, and
   evaluate unusual usage notifications against a local household baseline.
 

@@ -17,6 +17,17 @@ final class LedgerModel {
   var weatherError: String?
   var fetchingWeather = false
   private var lastForecast: Date?
+  var siteTask: Task<Void, Never>?
+  var siteStatus: String?
+  var siteMinutes = UserDefaults.standard.integer(forKey: "siteMinutes") {
+    didSet {
+      UserDefaults.standard.set(siteMinutes, forKey: "siteMinutes")
+      scheduleSite()
+    }
+  }
+
+  init() { scheduleSite() }
+
   var frequency = UserDefaults.standard.integer(forKey: "refreshMinutes") {
     didSet { UserDefaults.standard.set(frequency, forKey: "refreshMinutes") }
   }

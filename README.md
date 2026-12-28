@@ -63,7 +63,17 @@ needed at the prompt.
 Choose **Devices → Read site** or run `.build/release/gridless tesla sample live`.
 Both request one [site snapshot](https://developer.tesla.com/docs/fleet-api/endpoints/energy)
 through the dispatcher with a shared 15-minute cooldown. Check [Fleet API billing](https://developer.tesla.com/docs/fleet-api/billing-and-limits)
-before use. There is no vehicle wake, device command or automatic Tesla polling.
+before use. GridLess never wakes vehicles or sends device commands.
+
+**Devices → Site power → Tesla collection** defaults to Manual. Choose 15, 30 or
+60 minutes to start immediately and continue while the app runs, including in
+the menu bar. Quit the app or select Manual to stop. Each interval starts after
+the last operation finishes. Missed intervals are skipped. The first eligible
+slot after 04:00 UK time checks the previous seven completed days, fetching at
+most one missing day instead of a snapshot. A complete week makes no API call.
+The shared cooldown can defer a slot. Other errors and exhausted monthly budgets
+switch collection to Manual. Site collection is independent of Octopus refresh.
+
 After a CLI read, reload the app with ⌘R. Site power appears on Overview after the
 first saved reading. The dashboard currently also requires verified meter history.
 

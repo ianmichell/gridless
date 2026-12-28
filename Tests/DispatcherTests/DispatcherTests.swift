@@ -177,3 +177,19 @@ func manualThrottlingPersistsWithoutRetrying(_ hint: String) async throws {
     }
   }
 }
+
+@Test func dailyHistoryReplacesOnlyOnePollAndUsesLocalCalendarBoundaries() throws {
+  var calendar = Calendar(identifier: .gregorian)
+  calendar.timeZone = try #require(TimeZone(identifier: "Europe/London"))
+  let schedule = try CollectionSchedule(calendar: calendar, historyHour: 4)
+  let clock = ISO8601DateFormatter()
+  func date(_ stamp: String) throws -> Date { try #require(clock.date(from: stamp)) }
+  let spring = try date("2024-04-01T03:00:00Z")
+  let sunday = try date("2024-03-31T00:00:00Z")
+  #expect(schedule.work(at: spring.addingTimeInterval(-1), lastChecked: nil) == .snapshot)
+  #expect(schedule.work(at: spring, lastChecked: nil) == .history(endingOn: sunday))
+  #expect(schedule.work(at: spring.addingTimeInterval(1800), lastChecked: sunday) == .snapshot)
+  let autumn = try date("2024-10-28T04:00:00Z")
+  let longDay = try date("2024-10-26T23:00:00Z")
+  #expect(schedule.work(at: autumn, lastChecked: sunday) == .history(endingOn: longDay))
+}

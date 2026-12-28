@@ -20,8 +20,8 @@ enum HomeFeeds {
     try await runSite(["sample", "live"])
   }
 
-  static func siteHistory(day: Date) async throws {
-    try await runSite(["history", day.uk("yyyy-MM-dd")])
+  static func siteHistory(day: Date, nextMissing: Bool = false) async throws {
+    try await runSite(["history", day.uk("yyyy-MM-dd")] + (nextMissing ? ["--next-missing"] : []))
   }
 
   private static func runSite(_ arguments: [String]) async throws {

@@ -22,7 +22,7 @@ extension DashboardData {
 
 struct SiteCard: View {
   let data: DashboardData
-  let model: LedgerModel
+  @Bindable var model: LedgerModel
   @State private var sampling = false
   @State private var message: String?
 
@@ -48,7 +48,16 @@ struct SiteCard: View {
         SiteReading(reading: reading, peak: max(1, peak))
       }
       if let message { Text(message).foregroundStyle(Palette.amber).font(.caption) }
-      Text("Manual · " + HomeFeeds.siteProvider.capitalized + " · UK time").font(.caption)
+      Picker(HomeFeeds.siteProvider.capitalized + " collection", selection: $model.siteMinutes) {
+        Text("Manual").tag(0)
+        ForEach([15, 30, 60], id: \.self) { Text("Every \($0) minutes").tag($0) }
+      }
+      if let status = model.siteStatus {
+        Text(status).font(.caption).foregroundStyle(Palette.amber)
+      }
+      Text(
+        "Runs while GridLess is open, including in the menu bar. One daily slot checks history after 04:00 UK time. API charges may apply."
+      ).font(.caption)
         .foregroundStyle(Palette.muted)
     }.padding(18).frame(maxWidth: .infinity, alignment: .leading)
   }
