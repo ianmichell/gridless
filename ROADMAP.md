@@ -121,7 +121,14 @@ replacement values. Dated export weeks preserve partial coverage while moving ba
 - One completed UK day per manual history request. Compare site import against
   complete meter days and retain source-specific Wh without estimated gap filling.
 - A local UTC monthly allowance and the existing per-source cooldown cover both
-  app and CLI site reads. Explore local gateway access before increasing frequency.
+  app and CLI site reads. Keep the cloud feed for historical imports.
+- Later, evaluate independent read-only LAN plugins for the
+  [Powerwall or Backup Gateway](https://www.home-assistant.io/integrations/powerwall/)
+  and [Wi-Fi Gen 3 Wall Connector](https://www.home-assistant.io/integrations/tesla_wall_connector/).
+  Confirm model, firmware and exposed measurements first, especially on Powerwall 3.
+  Trial dispatcher-managed 10-second samples locally. Keep connection status
+  separate from charging power, credentials in Keychain and local provenance
+  distinct from Fleet API history. Never infer a disconnect from zero watts.
 - Validate history across seasons before considering bounded multi-day batches.
 
 ## Meter freshness and heat pump performance
