@@ -281,3 +281,11 @@ import Testing
   #expect(flow.watts("site-grid") == 0)
   #expect(flow.charge == nil)
 }
+
+@MainActor @Test func flowArrowsRespectWholeWattDisplayPrecision() {
+  #expect(PowerPaths.visiblePower(nil) == nil)
+  #expect(PowerPaths.visiblePower(-0.009) == nil)
+  #expect(PowerPaths.visiblePower(0.49) == nil)
+  #expect(PowerPaths.visiblePower(-1.1) == -1.1)
+  #expect(PowerPaths.visiblePower(1.1) == 1.1)
+}

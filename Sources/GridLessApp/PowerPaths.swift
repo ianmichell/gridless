@@ -6,6 +6,12 @@ struct PowerPaths: View {
   let now: Date
   let reduced: Bool
 
+  /// Suppress arrows when the displayed whole-watt value rounds to zero.
+  static func visiblePower(_ watts: Double?) -> Double? {
+    guard let watts, abs(watts) >= 0.5 else { return nil }
+    return watts
+  }
+
   var body: some View {
     Canvas { context, size in
       let scale = min(size.width / 600, size.height / 225)
@@ -68,7 +74,7 @@ struct PowerPaths: View {
         path.move(to: a)
         path.addLine(to: b)
         context.stroke(path, with: .color(steel.opacity(0.32)), lineWidth: 2)
-        guard let value, value != 0, let stamp else { return }
+        guard let value = Self.visiblePower(value), let stamp else { return }
         let forward = value > 0
         let fresh = now.timeIntervalSince(stamp) < 3600
         let color = tint.opacity(fresh ? 1 : 0.45)
