@@ -11,6 +11,10 @@ public actor Store: Ingestion, RequestBudget {
   public init(at url: URL) throws {
     let c = try Connection(url, create: true)
     try c.transaction { try c.migrate() }
+    // A dashboard replay may outlive a write timeout. Keep its snapshot independent
+    // of ingestion and request reservations. Only change supported local journals.
+    try c.run("PRAGMA journal_mode=WAL")
+    try c.run("SELECT 1 FROM events LIMIT 1")
     connection = c
   }
 

@@ -51,3 +51,10 @@ agreements. A tariff.rates snapshot contains dated published unit prices. Identi
 are no-ops. The local source namespace separates meters. The snapshot effective UTC timestamp
 records when it was observed. Agreement and rate periods carry their own historical boundaries.
 These events are excluded from the measurement and energy projections.
+
+### Concurrent readers
+
+The local SQLite ledger uses write-ahead logging so a dashboard replay can keep
+a consistent snapshot while the dispatcher commits new readings. Keep the live
+database and its SQLite sidecar files together on local storage. Use the backup
+command to publish a standalone, integrity-checked snapshot to iCloud Drive.
