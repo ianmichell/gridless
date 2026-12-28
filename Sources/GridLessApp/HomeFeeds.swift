@@ -24,6 +24,10 @@ enum HomeFeeds {
     try await runSite(["history", day.uk("yyyy-MM-dd")] + (nextMissing ? ["--next-missing"] : []))
   }
 
+  static func backfillSite(day: Date) async throws {
+    try await runSite(["history", day.uk("yyyy-MM-dd"), "--if-missing"])
+  }
+
   private static func runSite(_ arguments: [String]) async throws {
     let commands = try CommandRegistry([TeslaCommands.self])
     try await commands.run(

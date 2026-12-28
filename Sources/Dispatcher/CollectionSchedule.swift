@@ -26,3 +26,33 @@ public struct CollectionSchedule: Sendable {
     return .history(endingOn: end)
   }
 }
+
+extension CollectionSchedule {
+  /// Reserve the regular slot for snapshots or daily checks. Only longer intervals
+  /// have space for one optional historical read between two regular operations.
+  public static func run(
+    minutes: Int, isolation: isolated (any Actor)? = #isolation,
+    pause: @Sendable (Int) async throws -> Void = { try await Task.sleep(for: .seconds($0 * 60)) },
+    regular: () async -> Bool, historical: () async -> Void
+  ) async {
+    guard [15, 30, 60].contains(minutes) else { return }
+    do {
+      while !Task.isCancelled {
+        guard await regular() else { return }
+        try await pause(15)
+        try Task.checkCancellation()
+        if minutes > 15 {
+          await historical()
+          try await pause(minutes - 15)
+        }
+      }
+    } catch { return }
+  }
+
+  /// A manual batch covers at most four local days, newest first.
+  public static func batch(endingOn date: Date, calendar: Calendar) -> [Date] {
+    (0..<4).compactMap {
+      calendar.date(byAdding: .day, value: -$0, to: calendar.startOfDay(for: date))
+    }
+  }
+}

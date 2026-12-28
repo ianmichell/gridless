@@ -11,7 +11,7 @@ import TeslaPlugin
 public enum TeslaCommands: CommandPlugin {
   public static let provider: any Plugin.Type = Tesla.self
   public static let commands = [
-    "setup": "", "check": "", "sample": "", "history": "YYYY-MM-DD [--next-missing]",
+    "setup": "", "check": "", "sample": "", "history": "YYYY-MM-DD [--next-missing|--if-missing]",
     "budget": "[monthly-attempts]",
   ]
   public static let sampleTargets: [SampleTarget] = [.load, .live]
@@ -25,7 +25,8 @@ public enum TeslaCommands: CommandPlugin {
 
   public static func run(_ args: [String], context: CommandContext) async throws {
     let scan = args.count == 3 && args.last == "--next-missing"
-    let history = (args.count == 2 || scan) && args.first == "history"
+    let missing = args.count == 3 && args.last == "--if-missing"
+    let history = (args.count == 2 || scan || missing) && args.first == "history"
     let budget = args.first == "budget" && (1...2).contains(args.count)
     guard args == ["check"] || budget || history || args == ["setup"] || args == ["sample"] else {
       throw RoutingError.unknownCommand
@@ -85,6 +86,10 @@ public enum TeslaCommands: CommandPlugin {
       } else {
         window = end
       }
+      if missing, try await SiteCoverage.complete(window, source: source, store: store) {
+        if context.interactiveOutput { print("Already complete. No site request made.") }
+        return
+      }
       try await ManualRequest.run(for: source, budget: store) {
         do {
           try await dispatcher.pull(source, window: window, resume: false)
@@ -99,6 +104,9 @@ public enum TeslaCommands: CommandPlugin {
         } catch ProviderError.transport {
           throw LoginFailure("Tesla history transport failed.")
         }
+      }
+      if missing, try await !SiteCoverage.complete(window, source: source, store: store) {
+        throw LoginFailure("Incomplete day. Available readings saved.")
       }
       if context.interactiveOutput {
         let noon = Date(timeIntervalSince1970: Double(window.lowerBound + 43200))

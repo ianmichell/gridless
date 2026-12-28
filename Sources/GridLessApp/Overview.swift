@@ -3,7 +3,7 @@ import SwiftUI
 
 /// Card identity is persisted independently of placement or the names of devices.
 enum HomeCard: String, Identifiable, CaseIterable {
-  case grid, climate, usage, site, weather, devices, prices
+  case site, climate, usage, grid, weather, devices, prices
   var id: Self { self }
   var title: String {
     switch self {
@@ -58,7 +58,10 @@ struct Overview: View {
   @ViewBuilder private func card(_ item: HomeCard) -> some View {
     Group {
       switch item {
-      case .site: SiteCard(data: data, model: model)
+      case .site:
+        if let snapshot = SiteSnapshot(data.siteRows) {
+          SiteFlow(snapshot: snapshot) { go(.devices) }
+        }
       case .grid:
         VStack(alignment: .leading, spacing: 6) {
           CardHeader(title: item.title, icon: "bolt.fill", tint: Palette.mint) { go(.electricity) }

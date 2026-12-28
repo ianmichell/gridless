@@ -15,10 +15,31 @@ extension LedgerModel {
     calendar.timeZone = zone
     guard let schedule = try? CollectionSchedule(calendar: calendar, historyHour: 4) else { return }
     siteTask = Task { [weak self] in
-      await ManualRequest.refreshEvery(minutes: minutes) { [weak self] in
+      await CollectionSchedule.run(minutes: minutes) { [weak self] in
         guard let self, !Task.isCancelled else { return false }
         return await self.collectSite(schedule)
+      } historical: { [weak self] in
+        await self?.backfillSite()
       }
+    }
+  }
+
+  private func backfillSite() async {
+    guard let day = pendingSiteDays.first else { return }
+    do {
+      try await HomeFeeds.backfillSite(day: day)
+      try Task.checkCancellation()
+      guard pendingSiteDays.first == day else { return }
+      pendingSiteDays.removeFirst()
+      batchStatus = pendingSiteDays.isEmpty ? "Four-day check complete." : nil
+      await reload()
+    } catch is CancellationError { return } catch is ManualRequest.CoolingDown {
+      batchStatus = "Deferred until the next history slot."
+    } catch {
+      guard !Task.isCancelled, pendingSiteDays.first == day else { return }
+      pendingSiteDays = []
+      batchStatus = "Stopped at " + day.uk("d MMM") + ". Check site coverage and access."
+      await reload()
     }
   }
 

@@ -57,6 +57,28 @@ struct SiteHistory: View {
           Button(importing ? "Importing…" : "Import day") { Task { await load() } }.disabled(
             importing)
         }
+        HStack {
+          if let next = model.pendingSiteDays.first {
+            Text("Next · " + next.uk("d MMM yyyy") + " · \(model.pendingSiteDays.count) remaining")
+            Button("Cancel batch") {
+              model.pendingSiteDays = []
+              model.batchStatus = nil
+            }
+          } else {
+            Button("Check four days ending here") {
+              model.batchStatus = nil
+              model.pendingSiteDays = CollectionSchedule.batch(
+                endingOn: date, calendar: data.calendar)
+            }.disabled(model.siteMinutes < 30 || importing)
+          }
+          Text(
+            model.siteMinutes < 30
+              ? "Choose 30 or 60 minutes to run batches."
+              : "One day between site reads. Complete days skipped."
+          )
+          .foregroundStyle(Palette.muted)
+        }.font(.callout)
+        if let status = model.batchStatus { Text(status).font(.caption) }
         Text(
           message
             ?? "One completed UK day per request. Site reads and history share a 15-minute limit."

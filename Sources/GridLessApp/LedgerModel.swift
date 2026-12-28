@@ -17,6 +17,10 @@ final class LedgerModel {
   var weatherError: String?
   var fetchingWeather = false
   private var lastForecast: Date?
+  var pendingSiteDays = UserDefaults.standard.array(forKey: "pendingSiteDays") as? [Date] ?? [] {
+    didSet { UserDefaults.standard.set(pendingSiteDays, forKey: "pendingSiteDays") }
+  }
+  var batchStatus: String?
   var siteTask: Task<Void, Never>?
   var siteStatus: String?
   var siteMinutes = UserDefaults.standard.integer(forKey: "siteMinutes") {

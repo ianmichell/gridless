@@ -77,6 +77,19 @@ switch collection to Manual. Site collection is independent of Octopus refresh.
 After a CLI read, reload the app with ⌘R. Site power appears on Overview after the
 first saved reading. The dashboard currently also requires verified meter history.
 
+The Overview power flow shows the newest snapshot from one source and device.
+An arrow towards the home indicates supply, an arrow away indicates export or
+charging. Dashes mean unavailable at that timestamp. Open Devices for individual
+channel timestamps, the schedule and history imports.
+
+For a bounded backfill, select a completed UK date in Devices and choose
+**Check four days ending here**. With 30 or 60 minute collection enabled,
+the dispatcher checks one day 15 minutes after each regular slot, newest first.
+The queue survives app restarts. Manual and 15-minute modes pause the queue.
+Cancel stops pending days. Each check skips a complete day and stops the batch
+on incomplete coverage or failure. The CLI equivalent for a single day is
+`gridless tesla history YYYY-MM-DD --if-missing`.
+
 Power bars scale to the largest displayed magnitude. Battery percentage uses a fixed
 0–100% scale. Positive site grid power means import and positive battery power means
 discharge. Missing channels retain their own last reading and timestamp. Never add

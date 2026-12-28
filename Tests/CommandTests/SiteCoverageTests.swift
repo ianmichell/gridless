@@ -42,5 +42,7 @@ import Testing
   for window in week.days.dropLast() { try await store.commit(readings(window)) }
   try await CommandRegistry([TeslaCommands.self]).run(
     ["tesla", "history", label, "--next-missing"], root: root, db: database)
+  try await CommandRegistry([TeslaCommands.self]).run(
+    ["tesla", "history", label, "--if-missing"], root: root, db: database)
   #expect(try await store.nextAttempt(for: source) == nil)
 }

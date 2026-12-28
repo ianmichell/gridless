@@ -193,3 +193,20 @@ func manualThrottlingPersistsWithoutRetrying(_ hint: String) async throws {
   let longDay = try date("2024-10-26T23:00:00Z")
   #expect(schedule.work(at: autumn, lastChecked: sunday) == .history(endingOn: longDay))
 }
+
+@Test func backfillUsesOnlySpareSlotsAndStopsWithRegularCollection() async throws {
+  for minutes in [15, 30, 60] {
+    var operations: [String] = []
+    await CollectionSchedule.run(
+      minutes: minutes, pause: { _ in },
+      regular: {
+        operations.append("regular")
+        return operations.count == 1
+      },
+      historical: {
+        operations.append("history")
+      })
+    #expect(
+      operations == (minutes == 15 ? ["regular", "regular"] : ["regular", "history", "regular"]))
+  }
+}

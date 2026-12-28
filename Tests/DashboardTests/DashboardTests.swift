@@ -256,3 +256,25 @@ import Testing
   #expect(week.compactMap { $0.day?.id } == [days[1].id, end.id])
   #expect(week.first?.date.timeIntervalSince1970 == Double(sunday - 5 * 86400))
 }
+
+@Test func powerFlowDoesNotMixStaleValuesOrDifferentSites() throws {
+  let source = try Source("site", id: UUID())
+  let device = Device(id: UUID(), category: "distribution")
+  func row(_ channel: String, _ watts: Double, _ stamp: Int64, _ feed: Source) throws -> Reading {
+    try Reading(
+      source: feed,
+      observation: Observation(
+        point: MeasurementPoint(device: device, channel: channel), direction: .net,
+        startUTC: stamp, quantity: .power(watts: watts)))
+  }
+  let rows = try [
+    row("solar", 100, 98, source), row("load", 200, 99, Source("other", id: source.id)),
+    row("battery", -750, 100, source), row("site-grid", 0, 100, source),
+  ]
+  let flow = try #require(SiteSnapshot(rows))
+  #expect(flow.watts("solar") == nil)
+  #expect(flow.watts("load") == nil)
+  #expect(flow.watts("battery") == -750)
+  #expect(flow.watts("site-grid") == 0)
+  #expect(flow.charge == nil)
+}

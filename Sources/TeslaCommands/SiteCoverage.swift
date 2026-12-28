@@ -3,12 +3,16 @@ import GridLessStorage
 
 /// Check the current projection before reserving a site read. Optional channels vary by site.
 enum SiteCoverage {
+  static func complete(_ day: Range<Int64>, source: Source, store: Store) async throws -> Bool {
+    let rows = try await store.measurements(in: day)
+    return covers(day, rows: rows, source: source)
+  }
+
   static func nextGap(in week: GridWeek, source: Source, store: Store) async throws -> Range<Int64>?
   {
     for day in week.days.reversed() {
       try Task.checkCancellation()
-      let rows = try await store.measurements(in: day)
-      if !covers(day, rows: rows, source: source) { return day }
+      if try await !complete(day, source: source, store: store) { return day }
     }
     return nil
   }
