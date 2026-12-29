@@ -30,3 +30,18 @@ import Testing
     #expect(throws: (any Error).self) { try LocalEndpoint(address: address) }
   }
 }
+
+@Test func credentialsCannotLeakIntoDefaultsOrMoveToANewHost() throws {
+  let draft = [
+    "address": "10.0.0.1", "fingerprint": String(repeating: "a", count: 64),
+    "email": "fixture@example.test", "password": "fixture", "unexpected": "discard",
+  ]
+  let split = try Powerwall.preferences.split(draft)
+  #expect(Set(split.settings.keys) == ["address", "fingerprint"])
+  #expect(Set(split.secrets.keys) == ["email", "password"])
+  try Powerwall.validate(split.settings, previous: split.settings)
+  var moved = split.settings
+  moved["address"] = "10.0.0.2"
+  #expect(throws: (any Error).self) { try Powerwall.validate(moved, previous: split.settings) }
+  #expect(try WallConnector.preferences.split(draft).settings == ["address": "10.0.0.1"])
+}

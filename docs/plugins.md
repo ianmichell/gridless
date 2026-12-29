@@ -172,3 +172,14 @@ The household projection sums `load-from-grid`, `load-from-battery` and
 for these channels. Direct battery input and grid export take precedence over
 the corresponding sums of components. Derived totals are never posted back as
 measurements.
+
+### Native plugin preferences
+
+Conform to `ConfigurablePlugin` to declare a static `PluginPreferences` schema
+and validation against the previous non-secret values. Fields can be text,
+toggle, credential or password. The host renders registered schemas, discards
+undeclared keys and rejects duplicate field IDs. Credential and password values
+are written to Keychain with the provider discriminator and connection UUID.
+Only text and toggle values belong in defaults. Do not include secrets in
+validation errors. Each local adapter is registered in LocalFeeds and restarts
+independently. Executable plugin manifests do not receive Keychain access.

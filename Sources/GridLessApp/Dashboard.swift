@@ -59,6 +59,8 @@ struct Dashboard: View {
       }
       Spacer()
       Divider()
+      SettingsLink { Label("Settings…", systemImage: "gearshape") }
+        .buttonStyle(.plain).padding(.vertical, 8)
       Label("Local ledger", systemImage: "internaldrive").font(.callout).padding(.top, 10)
       Text("Europe/London").font(.caption).foregroundStyle(Palette.muted)
     }.padding(17).frame(width: 184).background(Color.black.opacity(0.23))
@@ -104,7 +106,7 @@ struct Dashboard: View {
                   page = .electricity
                 }, customise: { customising = true })
             case .devices:
-              LocalFeedSettings(feeds: model.localFeeds)
+              SettingsLink { Label("Local feed settings…", systemImage: "gearshape") }
               SiteCard(data: data, model: model).panel()
               SiteHistory(data: data, model: model)
               DeviceList(data: data, go: { page = $0 })

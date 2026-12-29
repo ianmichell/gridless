@@ -172,3 +172,7 @@ complete and consistently sampled. Prioritise consumption trends over automation
   parsing and sign conventions. Authenticated hardware validation remains open.
 - Next, compare local snapshots against the vendor app and check recovery after
   sleep before enabling any persistent aggregation or predictive features.
+
+- Native local feeds now declare their preferences through PluginAPI. The macOS
+  Settings scene renders them independently. Fleet and Octopus onboarding still
+  use the CLI. External executable preference support remains future work.

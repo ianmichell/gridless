@@ -2,6 +2,7 @@ import Dispatcher
 import GridLessCredentials
 import GridLessStorage
 import LocalEnergyPlugin
+import PluginAPI
 import SwiftUI
 
 import struct GridLessCore.Reading
@@ -25,26 +26,46 @@ final class LocalFeeds {
     var id = UUID()
     var singlePhase = false
   }
-  var settings =
-    UserDefaults.standard.data(forKey: "localFeeds").flatMap {
-      try? JSONDecoder().decode(Settings.self, from: $0)
-    } ?? Settings()
+  let plugins: [any ConfigurablePlugin.Type] = [Powerwall.self, WallConnector.self]
+  private var configurations = [String: PluginSettings]()
+  var singlePhase: Bool { configuration(WallConnector.self).values["singlePhase"] == "true" }
+  var hasCharger: Bool { configuration(WallConnector.self).values["address"] != nil }
 
-  init() { start(settings) }
+  init() {
+    let legacy =
+      UserDefaults.standard.data(forKey: "localFeeds").flatMap {
+        try? JSONDecoder().decode(Settings.self, from: $0)
+      } ?? Settings()
+    for plugin in plugins {
+      var fallback = PluginSettings(id: legacy.id)
+      if plugin.discriminator == Powerwall.discriminator && !legacy.address.isEmpty {
+        fallback.values = ["address": legacy.address, "fingerprint": legacy.fingerprint]
+      } else if plugin.discriminator == WallConnector.discriminator && !legacy.charger.isEmpty {
+        fallback.values = ["address": legacy.charger, "singlePhase": String(legacy.singlePhase)]
+      }
+      apply(plugin, PluginSettings.load(plugin) ?? fallback)
+    }
+  }
 
-  func start(_ config: Settings, credentials: [String]? = nil) {
-    charger?.cancel()
-    gateway?.cancel()
-    site = nil
-    connector = nil
-    settings = config
-    UserDefaults.standard.set(try? JSONEncoder().encode(config), forKey: "localFeeds")
-    siteStatus = config.address.isEmpty ? "Off" : "Connecting…"
-    chargerStatus = config.charger.isEmpty ? "Off" : "Connecting…"
-    if !config.charger.isEmpty {
+  func configuration(_ plugin: any ConfigurablePlugin.Type) -> PluginSettings {
+    configurations[plugin.discriminator] ?? PluginSettings()
+  }
+
+  func status(_ plugin: any ConfigurablePlugin.Type) -> String {
+    plugin.discriminator == Powerwall.discriminator ? siteStatus : chargerStatus
+  }
+
+  func apply(_ plugin: any ConfigurablePlugin.Type, _ config: PluginSettings) {
+    configurations[plugin.discriminator] = config
+    let address = config.values["address"] ?? ""
+    if plugin.discriminator == WallConnector.discriminator {
+      charger?.cancel()
+      connector = nil
+      chargerStatus = address.isEmpty ? "Off" : "Connecting…"
+      guard !address.isEmpty else { return }
       charger = Task {
         do {
-          let plugin = try WallConnector(endpoint: LocalEndpoint(address: config.charger))
+          let plugin = try WallConnector(endpoint: LocalEndpoint(address: address))
           let dispatcher = try makeDispatcher()
           let source = try await dispatcher.register(plugin, id: config.id)
           try await dispatcher.transient(
@@ -59,17 +80,24 @@ final class LocalFeeds {
         }
       }
     }
-    if !config.address.isEmpty {
+    if plugin.discriminator == Powerwall.discriminator {
+      gateway?.cancel()
+      site = nil
+      siteStatus = address.isEmpty ? "Off" : "Connecting…"
+      guard !address.isEmpty else { return }
       gateway = Task {
         do {
-          let endpoint = try LocalEndpoint(address: config.address, fingerprint: config.fingerprint)
+          let endpoint = try LocalEndpoint(
+            address: address, fingerprint: config.values["fingerprint"] ?? "")
           let key = Keychain(source: try Source(Powerwall.discriminator, id: config.id))
-          if let credentials {
-            try await key.save(JSONEncoder().encode(credentials).base64EncodedString())
-          }
           let plugin = Powerwall(endpoint: endpoint, id: config.id) {
             guard let bytes = Data(base64Encoded: try await key.read()) else {
               throw CredentialError.invalid
+            }
+            if let fields = try? JSONDecoder().decode([String: String].self, from: bytes),
+              let email = fields["email"], let password = fields["password"]
+            {
+              return (email, password)
             }
             let pair = try JSONDecoder().decode([String].self, from: bytes)
             guard pair.count == 2 else { throw CredentialError.invalid }
@@ -108,64 +136,5 @@ final class LocalFeeds {
     guard !Task.isCancelled else { return }
     site = SiteSnapshot(readings)
     siteStatus = "Local · " + Date().uk("HH:mm:ss")
-  }
-}
-
-struct LocalFeedSettings: View {
-  let feeds: LocalFeeds
-  @State private var draft: LocalFeeds.Settings
-  @State private var email = ""
-  @State private var password = ""
-  @State private var error: String?
-
-  init(feeds: LocalFeeds) {
-    self.feeds = feeds
-    _draft = State(initialValue: feeds.settings)
-  }
-
-  var body: some View {
-    DisclosureGroup("Local feeds · 10 seconds") {
-      VStack(alignment: .leading, spacing: 10) {
-        Text("Wall Connector · " + feeds.chargerStatus).font(.headline)
-        TextField("Charger private IPv4 address", text: $draft.charger)
-        Toggle(
-          "Estimate charging power from single-phase voltage and current", isOn: $draft.singlePhase)
-        Text("Powerwall · " + feeds.siteStatus).font(.headline)
-        TextField("Gateway private IPv4 address", text: $draft.address)
-        TextField(
-          "Verified certificate SHA-256 fingerprint (64 hex digits)", text: $draft.fingerprint)
-        TextField("Gateway customer email", text: $email)
-        SecureField("Local customer password · leave blank to reuse Keychain", text: $password)
-        Text(
-          "Use a trusted LAN. Charger data uses HTTP. Gateway credentials are sent only over pinned HTTPS. Leave an address blank to disable that feed."
-        ).font(.caption)
-        if let error { Text(error).foregroundStyle(Palette.amber) }
-        Button("Apply local feeds") {
-          error = nil
-          do {
-            if !draft.charger.isEmpty { _ = try LocalEndpoint(address: draft.charger) }
-            if !draft.address.isEmpty {
-              _ = try LocalEndpoint(address: draft.address, fingerprint: draft.fingerprint)
-              if draft.fingerprint != feeds.settings.fingerprint
-                || draft.address != feeds.settings.address
-              {
-                guard !password.isEmpty else {
-                  error = "Enter the local credentials for this gateway."
-                  return
-                }
-                draft.id = UUID()
-              }
-              if !password.isEmpty && email.isEmpty {
-                error = "Enter the customer email."
-                return
-              }
-            }
-            feeds.start(draft, credentials: password.isEmpty ? nil : [email, password])
-            password = ""
-            email = ""
-          } catch { self.error = "Check the local addresses and certificate fingerprint." }
-        }
-      }.padding(.top, 10)
-    }.padding(16).panel()
   }
 }

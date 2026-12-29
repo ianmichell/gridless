@@ -54,8 +54,8 @@ struct SiteFlow: View {
     let live = local.site.flatMap { now.timeIntervalSince($0.date) < 30 ? $0 : nil }
     let site = live ?? SiteSnapshot(data.siteRows)
     let plug = now.timeIntervalSince(local.connectorTime) < 30 ? local.connector : nil
-    let estimated = local.settings.singlePhase ? plug?.estimatedWatts : nil
-    let cloud = local.settings.charger.isEmpty ? site?.charger : nil
+    let estimated = local.singlePhase ? plug?.estimatedWatts : nil
+    let cloud = !local.hasCharger ? site?.charger : nil
     let watts = estimated ?? cloud?.quantity.value
     let stamp =
       cloud.map { Date(timeIntervalSince1970: Double($0.startUTC)) } ?? local.connectorTime

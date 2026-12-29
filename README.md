@@ -265,7 +265,7 @@ describes future analysis only.
 
 ### Optional local feeds
 
-In Devices → Local feeds, configure either device by private IPv4 address.
+In GridLess → Settings (Command-comma), configure either device by private IPv4 address.
 Leave unused addresses blank. The dispatcher reads every ten seconds after
 completion. Only the latest sample is held in memory. Local samples expire
 after 30 seconds and do not enter the event ledger. Apply again to reconnect

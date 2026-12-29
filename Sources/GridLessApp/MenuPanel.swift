@@ -22,6 +22,8 @@ struct MenuPanel: View {
           Task { await model.reload() }
         }
         .disabled(model.busy)
+        SettingsLink { Label("Settings", systemImage: "gearshape").labelStyle(.iconOnly) }
+          .buttonStyle(.plain).help("Settings…")
         SmallAction(symbol: "power", label: "Quit GridLess") { NSApp.terminate(nil) }
       }
       if let data = model.data {
