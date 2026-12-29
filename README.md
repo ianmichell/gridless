@@ -137,6 +137,10 @@ household price at other times because smart charging can extend the discount.
 
 ### Home consumption insights
 
+**Today’s outlook** on Overview estimates home use and grid imports by midnight.
+Select it for the hourly profile, historical errors and ranges. It needs current
+site intervals and 56 comparable days. Hide it in Customise.
+
 **Insights** compares the last complete home day with estimates from three local
 models. The [evaluation notes](docs/insight-models.md) explain training and
 coverage. Household consumption includes energy supplied by solar and storage.

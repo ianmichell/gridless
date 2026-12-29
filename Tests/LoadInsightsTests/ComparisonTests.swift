@@ -34,3 +34,23 @@ import Testing
   let zero = try #require(Comparison(dailyKWh: previous + earlier + recent))
   #expect(zero.percentChange == nil)
 }
+
+@Test func partialDayLearnsRemainingDemandWithoutCountingTheMorningTwice() throws {
+  let pairs = (0..<56).map { index in
+    let morning = Double(index % 10)
+    return IntradayForecast.Example(used: morning, remaining: 10 + morning * 2)
+  }
+  let prediction = try #require(IntradayForecast(examples: pairs, observed: 6))
+  #expect(abs(prediction.total - 28) < 0.0001)
+  #expect(prediction.error < prediction.baselineError)
+  #expect(prediction.range.lowerBound >= prediction.observed)
+  #expect(IntradayForecast(examples: Array(pairs.dropFirst()), observed: 6) == nil)
+}
+
+@Test func flatMorningUsesRobustRemainderWhenRegressionIsWorse() throws {
+  var pairs = Array(repeating: IntradayForecast.Example(used: 0, remaining: 12), count: 56)
+  pairs[29] = .init(used: 0, remaining: 100)
+  let forecast = try #require(IntradayForecast(examples: pairs, observed: 5))
+  #expect(forecast.error > forecast.baselineError)
+  #expect(forecast.total == 17)
+}

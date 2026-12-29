@@ -45,6 +45,7 @@ struct DashboardData: Sendable {
   let powerContext: [PowerContext]
   let heatPerformance: (day: Date, values: HeatPumpPerformance)?
   let siteDays: [SiteDay]
+  let todayInsight: TodayInsight?
   let additional: [Reading]
   let demand: Reading?
   private let spans: [Flow: Range<Int64>]
@@ -152,6 +153,7 @@ struct DashboardData: Sendable {
     self.demand = demand
     self.tariffs = tariffs.sorted { $0.flow.rawValue > $1.flow.rawValue }
     siteDays = SiteDay.group(additional.filter(\.isSiteEnergy), calendar: cal)
+    todayInsight = TodayInsight(days: siteDays, calendar: cal, now: Date())
     self.additional = Dictionary(
       grouping: additional.filter {
         !$0.isSiteEnergy && $0.observation.point.channel != "outdoor-air"

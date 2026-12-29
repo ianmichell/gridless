@@ -33,6 +33,9 @@ struct Insights: View {
 
   var body: some View {
     let today = data.calendar.startOfDay(for: Date())
+    if let report = data.todayInsight, data.calendar.isDateInToday(report.cutoff) {
+      ForecastCards(report: report)
+    }
     if let day = data.siteDays.first(where: { $0.date < today && $0.householdKWh != nil }),
       let result = data.loadComparison(endingOn: day.date)
     {
@@ -59,7 +62,7 @@ struct Insights: View {
       }.padding(20).frame(maxWidth: .infinity, alignment: .leading).panel()
       ConsumptionTrend(comparison: result, end: day.date, calendar: data.calendar)
       VStack(alignment: .leading, spacing: 16) {
-        Text("How close were the estimates?").font(.headline)
+        Text("Historical daily models · before intraday readings").font(.headline)
         Text(
           "Each day uses the preceding eight weeks. Average error covers 28 days ending "
             + day.date.uk("d MMM") + ". Lower is better.")

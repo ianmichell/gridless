@@ -96,6 +96,7 @@ replacement values. Dated export weeks preserve partial coverage while moving ba
 - Added a continuous site import total and estimated energy cost for today.
   Optional intraday reads replace scheduled snapshots under the same budget.
 - Insights compares three local daily models in a rolling historical replay.
+  The dashboard now estimates remaining home use and grid import by midnight.
   Next, capture predictions prospectively and compare them with later observations.
   Defer conversational access and automation.
 

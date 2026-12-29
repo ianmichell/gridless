@@ -1,5 +1,23 @@
 # Home energy insight models
 
+## Intraday outlook
+
+The dashboard uses consecutive completed five-minute intervals since UK midnight.
+Home use combines direct grid, solar and battery supply. Site import is a separate
+forecast including grid charging. Both use the same displayed observation cutoff.
+Each forecast is a snapshot as of that cutoff, even if newer live watts exist.
+
+For the last 56 complete comparable days within nine weeks, split each day at
+the same time into observed and remaining kWh. Exclude 23- and 25-hour days.
+For each of the final 28 days, fit least squares on the preceding 28 pairs and
+compare its absolute error with predicting the median remainder. Refit the
+lower-error method for today, with ties going to the median. A nonnegative
+remaining prediction is added to measured energy. The displayed range extends
+one empirical 80th percentile absolute error either side, floored at observed use.
+Model selection uses those same errors, so this is an exploratory range, not
+independent validation. The pace comparison uses the median at the cutoff.
+The hourly chart shows means over the latest 28 comparable days.
+
 ## Implemented daily comparison
 
 Insights uses one source and device over 84 consecutive UK calendar days ending

@@ -3,11 +3,12 @@ import SwiftUI
 
 /// Card identity is persisted independently of placement or the names of devices.
 enum HomeCard: String, Identifiable, CaseIterable {
-  case site, climate, usage, weather, devices, prices
+  case site, outlook, climate, usage, weather, devices, prices
   var id: Self { self }
   var title: String {
     switch self {
     case .site: "Power flow"
+    case .outlook: "Today’s outlook"
     case .climate: "Heating"
     case .usage: "Electricity trend"
     case .weather: "Weather"
@@ -44,7 +45,9 @@ struct Overview: View {
       ForEach(Array(stride(from: 0, to: active.count, by: 2)), id: \.self) { index in
         let pair = index + 1 < active.count
         let cardHeight: CGFloat =
-          active[index] == .site ? 461 + extra : index == 0 ? 355 + extra : 293 + extra
+          active[index] == .site
+          ? 461 + extra
+          : active[index] == .outlook ? 390 + extra : index == 0 ? 355 + extra : 293 + extra
         GeometryReader { geo in
           HStack(spacing: 16) {
             card(active[index]).frame(width: pair ? (geo.size.width - 16) * 0.57 : geo.size.width)
@@ -61,6 +64,18 @@ struct Overview: View {
       case .site:
         SiteFlow(data: data, local: model.localFeeds, details: { go(.devices) }) {
           inspect(data.latest, $0)
+        }
+      case .outlook:
+        if let report = data.todayInsight, data.calendar.isDateInToday(report.cutoff) {
+          OutlookCard(report: report) { go(.insights) }
+        } else {
+          VStack(alignment: .leading, spacing: 12) {
+            CardHeader(title: "Today’s outlook", icon: "sparkles", tint: Palette.mint) {
+              go(.insights)
+            }
+            Text("Waiting for today’s intervals and 56 complete, comparable days of home use.")
+            Button("View site readings") { go(.devices) }
+          }.padding(20)
         }
       case .climate:
         ClimateCard(rows: data.temperatures) { go(.heating) }
