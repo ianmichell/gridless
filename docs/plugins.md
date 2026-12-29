@@ -183,3 +183,14 @@ are written to Keychain with the provider discriminator and connection UUID.
 Only text and toggle values belong in defaults. Do not include secrets in
 validation errors. Each local adapter is registered in LocalFeeds and restarts
 independently. Executable plugin manifests do not receive Keychain access.
+
+## Price selection and daily analysis
+
+Built-in providers can conform to `HouseholdRates` to narrow published tariff
+bands at a given instant. The host verifies agreement dates and whole-interval
+price coverage. It never changes the rates saved by the provider.
+
+The initial Swift `DailyLoadModel` interface accepts ordered daily kWh values
+from one site. LoadInsights runs the built-in candidates over identical windows.
+This package interface is separate from external process discovery. Installing
+a command plugin does not execute it on dashboard refresh.

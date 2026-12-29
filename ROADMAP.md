@@ -93,8 +93,11 @@ replacement values. Dated export weeks preserve partial coverage while moving ba
   grid cost estimates using published tariff bands at the sample time.
 - Next, render device capabilities without
   requiring a verified electricity history. Keep physical controls disabled.
-- Evaluate local prediction plugins against historical holdout periods. Present
-  forecasts separately from observations. Defer conversational access and automation.
+- Added a continuous site import total and estimated energy cost for today.
+  Optional intraday reads replace scheduled snapshots under the same budget.
+- Insights compares three local daily models in a rolling historical replay.
+  Next, capture predictions prospectively and compare them with later observations.
+  Defer conversational access and automation.
 
 ## Energy site telemetry
 
@@ -152,8 +155,7 @@ replacement values. Dated export weeks preserve partial coverage while moving ba
   using future observations as forecast inputs. Add local weather station support.
 
 See the [insight model catalogue](docs/insight-models.md) for candidate baselines,
-evaluation criteria and data requirements. Defer training until telemetry is
-complete and consistently sampled. Prioritise consumption trends over automation.
+evaluation criteria and data requirements. Require complete, consistent coverage for each model. Prioritise consumption trends over automation.
 
 ## Vehicle presence and charging
 

@@ -2,6 +2,7 @@ import SwiftUI
 
 enum SectionName: String, CaseIterable, Identifiable {
   case overview = "Overview"
+  case insights = "Insights"
   case devices = "Devices"
   case electricity = "Electricity"
   case heating = "Heating"
@@ -10,6 +11,7 @@ enum SectionName: String, CaseIterable, Identifiable {
   var icon: String {
     switch self {
     case .overview: "house.fill"
+    case .insights: "chart.line.uptrend.xyaxis"
     case .devices: "square.grid.2x2.fill"
     case .electricity: "chart.bar.fill"
     case .heating: "thermometer.medium"
@@ -128,6 +130,7 @@ struct Dashboard: View {
                   flow = kind
                   page = .electricity
                 }, customise: { customising = true })
+            case .insights: Insights(data: data)
             case .devices:
               SettingsLink { Label("Local feed settings…", systemImage: "gearshape") }
               SiteCard(data: data, model: model).panel()

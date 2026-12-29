@@ -1,8 +1,25 @@
 # Home energy insight models
 
-Planning catalogue only. No model training, predictions, alerts, presence inference
-or equipment commands are enabled. Start with a reliable record of household load,
-then test whether a model improves on a simple comparison.
+## Implemented daily comparison
+
+Insights uses one source and device over 84 consecutive UK calendar days ending
+on the latest fully measured household day. Each day must have complete incoming
+energy from grid, battery and solar. A missing channel or gap suppresses the
+comparison. Calendar days may contain 23, 24 or 25 hours.
+
+The local LoadInsights target fits on a rolling 56-day window and evaluates each
+of the following 28 days in time order. A test day can enter the training window
+only after it has been scored. The three models are a seven-day lag, the median
+of eight matching weekdays, and least squares with an intercept and one-day and
+seven-day lags. Singular fits use the seven-day lag. Negative predictions are
+clamped to zero. The score is mean absolute error in kWh per day.
+
+This is an exploratory replay of current corrected observations. Supplier delays,
+backfills and revisions mean the inputs might have been unavailable in real
+time. The comparison cannot establish prospective accuracy. A future evaluation
+should save predictions before the target day and score them after settlement.
+No trained parameters or estimates are written to the ledger. There are no
+automated decisions, notifications or remote training jobs.
 
 ## What each feed can tell us
 

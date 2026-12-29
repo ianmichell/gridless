@@ -116,6 +116,31 @@ Power bars scale to the largest displayed magnitude. Battery percentage uses a f
 discharge. Missing channels retain their own last reading and timestamp. Never add
 the site grid estimate to the supplier meter totals.
 
+### Today’s import cost
+
+Choose **Devices → Read today** or run `gridless tesla today`. The same site
+budget and cooldown apply. Enable the two-hour option under Devices to use an
+existing scheduled snapshot slot for intraday history. This can leave a longer
+gap between live snapshots. Manual collection stays manual.
+
+Power flow shows the site’s continuous five-minute import from UK midnight to
+the displayed cutoff. The last five minutes are left for publication. A gap ends
+the total. No live wattage is extrapolated. Each interval uses its own published
+VAT-inclusive unit rate, with a range when several bands could apply. Missing
+prices leave energy visible and the estimate unavailable. Export credits, standing
+charges, smart dispatch adjustments and rewards are excluded.
+
+The Octopus plugin recognises the IOG-SMB household window from
+[Intelligent Octopus Go](https://octopus.energy/smart/intelligent-octopus-go/).
+It uses the night price from 23:30 to 05:30 London time and allows either
+household price at other times because smart charging can extend the discount.
+
+### Home consumption insights
+
+**Insights** compares the last complete home day with estimates from three local
+models. The [evaluation notes](docs/insight-models.md) explain training and
+coverage. Household consumption includes energy supplied by solar and storage.
+
 ### Compare a site day with the meter
 
 After the first site sample, choose **Devices → Import site history** and a completed

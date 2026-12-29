@@ -10,6 +10,8 @@ let package = Package(
     .library(name: "PluginAPI", targets: ["PluginAPI"]),
   ],
   targets: [
+    .target(name: "LoadInsights", dependencies: ["PluginAPI"]),
+    .testTarget(name: "LoadInsightsTests", dependencies: ["LoadInsights"]),
     .target(name: "LocalEnergyPlugin", dependencies: ["PluginAPI", "GridLessCore"]),
     .testTarget(name: "LocalEnergyTests", dependencies: ["LocalEnergyPlugin", "GridLessCore"]),
     .target(name: "WeatherPlugin", dependencies: ["GridLessHTTP", "PluginAPI", "GridLessCore"]),
@@ -17,7 +19,8 @@ let package = Package(
       name: "GridLessApp",
       dependencies: [
         "GridLessStorage", "GridLessCore", "WeatherPlugin", "Dispatcher", "CommandAPI", "PluginAPI",
-        "OctopusCommands", "TeslaCommands", "LocalEnergyPlugin", "GridLessCredentials",
+        "LoadInsights", "OctopusCommands", "TeslaCommands", "LocalEnergyPlugin",
+        "GridLessCredentials",
       ]),
     .testTarget(
       name: "WeatherTests", dependencies: ["WeatherPlugin", "PluginAPI", "GridLessCore"]),
