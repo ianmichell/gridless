@@ -3,6 +3,7 @@ import SwiftUI
 /// Signed flow on each branch of a shared bus. Dots track direction, not energy quantities.
 struct PowerPaths: View {
   let site: SiteSnapshot?
+  let grid: GridPower?
   let connected: Bool
   let chargerWatts: Double?
   let chargerTime: Date
@@ -118,7 +119,7 @@ struct PowerPaths: View {
           style: StrokeStyle(lineWidth: 3, lineCap: .round, lineJoin: .round))
       }
       let bus = CGPoint(x: 260, y: 168)
-      branch(CGPoint(x: 130, y: 168), bus, site?.watts("site-grid"), Palette.blue, site?.date)
+      branch(CGPoint(x: 130, y: 168), bus, grid?.watts, Palette.blue, grid?.date)
       branch(bus, CGPoint(x: 404, y: 168), site?.watts("load"), Palette.mint, site?.date)
       branch(
         CGPoint(x: 205, y: 123), bus, site?.watts("battery"), Palette.mint,

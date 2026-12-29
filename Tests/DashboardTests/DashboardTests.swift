@@ -289,3 +289,31 @@ import Testing
   #expect(PowerPaths.visiblePower(-1.1) == -1.1)
   #expect(PowerPaths.visiblePower(1.1) == 1.1)
 }
+
+@Test func gridDisplayUsesNewestMeasuredPowerWithoutChangingSite() throws {
+  let device = Device(id: UUID(), category: "distribution")
+  func sample(_ channel: String, _ watts: Double, _ time: Int64) throws -> Observation {
+    try Observation(
+      point: MeasurementPoint(device: device, channel: channel), direction: .net,
+      startUTC: time, quantity: .power(watts: watts))
+  }
+  let site = try #require(
+    SiteSnapshot([
+      Reading(
+        source: Source("site", id: UUID()),
+        observation: sample("site-grid", 900, 100))
+    ]))
+  let now = Date(timeIntervalSince1970: 110)
+  for time: Int64 in [99, 100, 111] {
+    let meter = try sample("grid", -500, time)
+    #expect(site.gridPower(meter: meter, now: now)?.watts == 900)
+  }
+  for value in [-500.0, 0, 250] {
+    let meter = try sample("grid", value, 105)
+    let result = try #require(site.gridPower(meter: meter, now: now))
+    #expect(result.watts == value)
+    #expect(result.fromMeter)
+    #expect(result.date.timeIntervalSince1970 == 105)
+  }
+  #expect(site.watts("site-grid") == 900)
+}

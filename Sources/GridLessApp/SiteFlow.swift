@@ -31,9 +31,29 @@ struct SiteSnapshot {
     rows.first { $0.point.channel == channel && $0.quantity.metric == .activePower }?.quantity.value
   }
 
+  /// Select a display value only. Independent samples cannot balance the site.
+  func gridPower(meter: Observation?, now: Date) -> GridPower? {
+    let fallback = watts("site-grid").flatMap {
+      date <= now ? GridPower(watts: $0, date: date, fromMeter: false) : nil
+    }
+    guard let meter, meter.quantity.metric == .activePower,
+      meter.quantity.kind == .instantaneous, meter.direction == .net,
+      meter.origin == .measured
+    else { return fallback }
+    let stamp = Date(timeIntervalSince1970: Double(meter.startUTC))
+    guard stamp <= now, stamp > (fallback?.date ?? .distantPast) else { return fallback }
+    return GridPower(watts: meter.quantity.value, date: stamp, fromMeter: true)
+  }
+
   var charge: Double? {
     rows.first { $0.quantity.metric == .stateOfCharge }?.quantity.value
   }
+}
+
+struct GridPower {
+  let watts: Double
+  let date: Date
+  let fromMeter: Bool
 }
 
 /// A site snapshot and dated meter totals have different time bases.
@@ -53,6 +73,7 @@ struct SiteFlow: View {
   private func scene(now: Date) -> some View {
     let live = local.site.flatMap { now.timeIntervalSince($0.date) < 30 ? $0 : nil }
     let site = live ?? SiteSnapshot(data.siteRows)
+    let grid = site?.gridPower(meter: data.demand?.observation, now: now)
     let plug = now.timeIntervalSince(local.connectorTime) < 30 ? local.connector : nil
     let estimated = local.singlePhase ? plug?.estimatedWatts : nil
     let cloud = !local.hasCharger ? site?.charger : nil
@@ -66,7 +87,11 @@ struct SiteFlow: View {
         HStack {
           Text((live == nil ? "Cloud · " : "Local · ") + site.date.uk("d MMM · HH:mm:ss") + " UK")
           Spacer()
-          Text("\(site.date, style: .relative) ago")
+          if let grid, grid.fromMeter {
+            Text("Grid meter · " + grid.date.uk("d MMM HH:mm:ss"))
+          } else {
+            Text("\(site.date, style: .relative) ago")
+          }
         }.font(.caption).foregroundStyle(Palette.muted)
       } else if let reading = data.demand {
         TimelineView(.periodic(from: .now, by: 30)) { tick in
@@ -78,14 +103,15 @@ struct SiteFlow: View {
         TimelineView(.animation(minimumInterval: 1.0 / 20, paused: reduceMotion || site == nil)) {
           tick in
           PowerPaths(
-            site: site, connected: plug?.connected == true, chargerWatts: watts, chargerTime: stamp,
+            site: site, grid: grid, connected: plug?.connected == true, chargerWatts: watts,
+            chargerTime: stamp,
             now: tick.date, reduced: reduceMotion)
         }
       }.frame(maxWidth: .infinity, maxHeight: .infinity)
       if let site {
         HStack(spacing: 3) {
           metric(
-            (site.watts("site-grid") ?? 0) < 0 ? "Export" : "Grid", site.watts("site-grid"),
+            (grid?.watts ?? 0) < 0 ? "Export" : "Grid", grid?.watts,
             Palette.blue)
           metric(
             site.charge.map { String(format: "Bat. %.0f%%", $0) } ?? "Battery",

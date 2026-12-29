@@ -82,7 +82,9 @@ After a CLI read, reload the app with ⌘R. Site power appears on Overview after
 first saved reading. The dashboard currently also requires verified meter history.
 
 The Overview power flow combines an illustrated site and dated meter totals.
-Moving dots show direction only, using the newest snapshot from one source and device.
+Moving dots show direction only. Home, battery and solar share one site snapshot.
+When the grid meter has a newer reading, its timestamp appears separately and
+its value drives the grid arrow and number. The two samples may not balance.
 Motion stops after an hour or with Reduce Motion enabled. Devices → Read charger
 or `gridless tesla sample charger` makes one separate [charger status read](https://developer.tesla.com/docs/fleet-api/endpoints/energy)
 under the shared cooldown. Its timestamp is local receipt time. Multiple connectors
