@@ -39,6 +39,13 @@ final class LedgerModel {
     scheduleSite()
   }
 
+  var selection =
+    HomeFeeds.Selection(rawValue: UserDefaults.standard.string(forKey: "sensorSelection") ?? "")
+    ?? .both
+  {
+    didSet { UserDefaults.standard.set(selection.rawValue, forKey: "sensorSelection") }
+  }
+
   var frequency = UserDefaults.standard.integer(forKey: "refreshMinutes") {
     didSet { UserDefaults.standard.set(frequency, forKey: "refreshMinutes") }
   }
@@ -105,7 +112,7 @@ final class LedgerModel {
     sensorsStopped = false
     var feed = HomeFeeds.Feed.power
     do {
-      try await ManualRequest.series([HomeFeeds.Feed.power, .heating]) { next in
+      try await ManualRequest.series(selection.feeds) { next in
         feed = next
         try await HomeFeeds.refresh(next)
         await reload()

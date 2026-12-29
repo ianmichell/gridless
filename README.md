@@ -17,9 +17,13 @@ day, week, month or year. Missing readings stay distinct from measured zeroes.
 
 **Customise** sets visible cards and optional sensor refresh every 5, 15 or 30 minutes
 while the dashboard is open. The default is manual. **Refresh sensors** requests
-grid demand and then heating using the configured Octopus connection. macOS may ask
+the selected feeds (grid demand, heating, both in that order, or neither). macOS may ask
 for Keychain access. A feed failure stops scheduled refresh. Reload (⌘R) reads local data.
-Published rates are a midnight snapshot for the displayed meter day, not a bill.
+The sidebar chevron switches between names and icons and remembers the choice.
+Tariffs shows a midnight snapshot for the displayed meter day. Power flow estimates
+hourly cost or export earnings at the sampled net grid power using published gross
+prices at that instant. A range shows alternative bands. Standing charges, dispatch
+adjustments and rewards are excluded. This estimate is never posted to the ledger.
 
 Weather is optional. Town searches send the town name to [Open-Meteo](https://open-meteo.com/).
 The selected town stays in Application Support. The visible card requests weather using

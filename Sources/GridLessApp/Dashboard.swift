@@ -21,6 +21,7 @@ enum SectionName: String, CaseIterable, Identifiable {
 struct Dashboard: View {
   let data: DashboardData
   let model: LedgerModel
+  @AppStorage("compactSidebar") private var compact = false
   @State private var customising = false
   @State private var page: SectionName
   @State private var date: Date
@@ -37,7 +38,16 @@ struct Dashboard: View {
 
   private var sidebar: some View {
     VStack(alignment: .leading, spacing: 6) {
-      Brand().padding(.horizontal, 12).padding(.top, 10).padding(.bottom, 26)
+      HStack {
+        if !compact {
+          Brand()
+          Spacer(minLength: 0)
+        }
+        SmallAction(
+          symbol: compact ? "chevron.right" : "chevron.left",
+          label: compact ? "Expand sidebar" : "Collapse sidebar"
+        ) { compact.toggle() }
+      }.frame(maxWidth: .infinity).padding(.vertical, 12)
       ForEach(SectionName.allCases) { item in
         if item == .electricity { Divider().padding(.vertical, 10) }
         Button {
@@ -45,8 +55,10 @@ struct Dashboard: View {
         } label: {
           HStack(spacing: 11) {
             Image(systemName: item.icon).frame(width: 20)
-            Text(item.rawValue)
-            Spacer()
+            if !compact {
+              Text(item.rawValue)
+              Spacer()
+            }
           }.font(.system(size: 14, weight: page == item ? .semibold : .regular))
             .padding(.horizontal, 12).frame(height: 40)
             .foregroundStyle(page == item ? Palette.mint : .white.opacity(0.78))
@@ -55,15 +67,26 @@ struct Dashboard: View {
               in: RoundedRectangle(cornerRadius: 10)
             )
             .contentShape(Rectangle())
-        }.buttonStyle(.plain).accessibilityAddTraits(page == item ? .isSelected : [])
+        }.buttonStyle(.plain).help(item.rawValue).accessibilityLabel(item.rawValue)
+          .accessibilityAddTraits(page == item ? .isSelected : [])
       }
       Spacer()
       Divider()
-      SettingsLink { Label("Settings…", systemImage: "gearshape") }
-        .buttonStyle(.plain).padding(.vertical, 8)
-      Label("Local ledger", systemImage: "internaldrive").font(.callout).padding(.top, 10)
-      Text("Europe/London").font(.caption).foregroundStyle(Palette.muted)
-    }.padding(17).frame(width: 184).background(Color.black.opacity(0.23))
+      SettingsLink {
+        if compact {
+          Image(systemName: "gearshape").accessibilityLabel("Settings")
+        } else {
+          Label("Settings…", systemImage: "gearshape")
+        }
+      }
+      .buttonStyle(.plain).padding(.vertical, 8)
+      .frame(maxWidth: .infinity, alignment: compact ? .center : .leading).help("Settings")
+      if !compact {
+        Label("Local ledger", systemImage: "internaldrive").font(.callout).padding(.top, 10)
+        Text("Europe/London").font(.caption).foregroundStyle(Palette.muted)
+      }
+    }.labelStyle(.titleAndIcon).padding(compact ? 10 : 17).frame(width: compact ? 64 : 184)
+      .background(Color.black.opacity(0.23))
   }
 
   var body: some View {

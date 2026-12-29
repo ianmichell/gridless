@@ -89,7 +89,9 @@ replacement values. Dated export weeks preserve partial coverage while moving ba
 
 - Implemented a native macOS overview, menu bar, configurable cards, UK weather,
   manual and scheduled sensor reads, device channels and period-based history.
-- Next, support independent feed selection and render device capabilities without
+- Added a collapsible sidebar, independent grid and heating selection and hourly
+  grid cost estimates using published tariff bands at the sample time.
+- Next, render device capabilities without
   requiring a verified electricity history. Keep physical controls disabled.
 - Evaluate local prediction plugins against historical holdout periods. Present
   forecasts separately from observations. Defer conversational access and automation.
@@ -176,3 +178,10 @@ complete and consistently sampled. Prioritise consumption trends over automation
 - Native local feeds now declare their preferences through PluginAPI. The macOS
   Settings scene renders them independently. Fleet and Octopus onboarding still
   use the CLI. External executable preference support remains future work.
+
+## Backend portability discussion
+
+- [ ] Map the boundaries between plugin execution, scheduling, storage and Apple
+  clients before choosing a hosted or cross-platform backend. Decide how iCloud
+  backup and sharing fit alongside a service running on another OS. Keep local
+  storage and existing backups unchanged pending that discussion.

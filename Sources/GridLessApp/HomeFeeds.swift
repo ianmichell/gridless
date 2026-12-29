@@ -41,6 +41,19 @@ enum HomeFeeds {
       interactiveOutput: false)
   }
 
+  enum Selection: String, CaseIterable {
+    case both, power, heating, neither
+
+    var feeds: [Feed] {
+      switch self {
+      case .both: [.power, .heating]
+      case .power: [.power]
+      case .heating: [.heating]
+      case .neither: []
+      }
+    }
+  }
+
   enum Feed: String {
     case power = "Grid demand"
     case heating = "Heating"

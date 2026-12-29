@@ -73,7 +73,14 @@ struct SiteFlow: View {
   private func scene(now: Date) -> some View {
     let live = local.site.flatMap { now.timeIntervalSince($0.date) < 30 ? $0 : nil }
     let site = live ?? SiteSnapshot(data.siteRows)
-    let grid = site?.gridPower(meter: data.demand?.observation, now: now)
+    let grid =
+      site?.gridPower(meter: data.demand?.observation, now: now)
+      ?? data.demand.flatMap { reading -> GridPower? in
+        let sample = reading.observation
+        let date = Date(timeIntervalSince1970: Double(sample.startUTC))
+        guard date <= now else { return nil }
+        return GridPower(watts: sample.quantity.value, date: date, fromMeter: true)
+      }
     let plug = now.timeIntervalSince(local.connectorTime) < 30 ? local.connector : nil
     let estimated = local.singlePhase ? plug?.estimatedWatts : nil
     let cloud = !local.hasCharger ? site?.charger : nil
@@ -130,6 +137,14 @@ struct SiteFlow: View {
           )
           .font(.caption).foregroundStyle(Palette.muted)
         }
+      }
+      if let grid {
+        Text(grid.runningCost(using: data.tariffs))
+          .font(.callout.weight(.semibold).monospacedDigit())
+          .foregroundStyle(Palette.mint)
+          .help(
+            "At the sampled grid power and published VAT-inclusive rates. Range covers possible bands. Excludes standing charges and rewards."
+          )
       }
       Divider()
       HStack {

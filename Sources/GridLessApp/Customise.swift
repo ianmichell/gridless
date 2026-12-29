@@ -37,12 +37,18 @@ struct Customise: View {
         }
       }
       Divider()
+      Picker("Sensor feeds", selection: $model.selection) {
+        Text("Grid demand and heating").tag(HomeFeeds.Selection.both)
+        Text("Grid demand only").tag(HomeFeeds.Selection.power)
+        Text("Heating only").tag(HomeFeeds.Selection.heating)
+        Text("Neither").tag(HomeFeeds.Selection.neither)
+      }.disabled(model.updating)
       Picker("Refresh sensors", selection: $model.frequency) {
         Text("Manual").tag(0)
         ForEach([5, 15, 30], id: \.self) { Text("Every \($0) minutes").tag($0) }
       }
       Text(
-        "Reads grid demand and heating while the dashboard is open. Uses your saved credentials. Stops on a feed error."
+        "Manual and scheduled refresh use the selected feeds. Weather refreshes separately when visible."
       )
       .foregroundStyle(Palette.muted).font(.callout).fixedSize(horizontal: false, vertical: true)
       Divider()
