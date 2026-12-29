@@ -47,6 +47,7 @@ struct Brand: View {
         .foregroundStyle(Palette.base).frame(width: 31, height: 31)
         .background(Palette.mint, in: RoundedRectangle(cornerRadius: 10))
       Text("GridLess").font(.system(size: 20, weight: .bold, design: .rounded)).tracking(-0.5)
+        .lineLimit(1).minimumScaleFactor(0.85)
     }
   }
 }

@@ -40,7 +40,7 @@ struct Dashboard: View {
 
   private var sidebar: some View {
     VStack(alignment: .leading, spacing: 6) {
-      HStack {
+      HStack(spacing: 0) {
         if !compact {
           Brand()
           Spacer(minLength: 0)
@@ -87,7 +87,7 @@ struct Dashboard: View {
         Label("Local ledger", systemImage: "internaldrive").font(.callout).padding(.top, 10)
         Text("Europe/London").font(.caption).foregroundStyle(Palette.muted)
       }
-    }.labelStyle(.titleAndIcon).padding(compact ? 10 : 17).frame(width: compact ? 64 : 184)
+    }.labelStyle(.titleAndIcon).padding(compact ? 10 : 17).frame(width: compact ? 64 : 204)
       .background(Color.black.opacity(0.23))
   }
 
