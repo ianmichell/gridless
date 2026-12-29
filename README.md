@@ -262,3 +262,25 @@ configured direction. The live sensor button does not update delayed billing rea
 For a short code tour, [follow a single site reading](docs/architecture.md#follow-a-single-site-reading)
 from its command to the dashboard. The [model catalogue](docs/insight-models.md)
 describes future analysis only.
+
+### Optional local feeds
+
+In Devices → Local feeds, configure either device by private IPv4 address.
+Leave unused addresses blank. The dispatcher reads every ten seconds after
+completion. Only the latest sample is held in memory. Local samples expire
+after 30 seconds and do not enter the event ledger. Apply again to reconnect
+after failure. Existing Fleet collection and its request budget remain separate.
+
+- Gen 3 Wall Connector uses HTTP on a trusted LAN. Connection comes from
+  `vehicle_connected`, independently of current. The optional single-phase
+  estimate assumes unity power factor. Leave it disabled for three-phase devices.
+- Compatible Powerwall gateways require an independently verified SHA-256
+  certificate fingerprint (hex without separators), local customer email and
+  gateway customer password. Enter these only in the app. The local plugin
+  uses Keychain and pinned HTTPS. It does not use Tesla account credentials.
+  Gateway firmware and network configuration can restrict access. No controls
+  or installer actions are supported.
+
+These community-documented interfaces are described by
+[pyPowerwall](https://github.com/jasonacox/pypowerwall) and
+[Home Assistant](https://www.home-assistant.io/integrations/tesla_wall_connector/).

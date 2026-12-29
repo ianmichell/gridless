@@ -39,18 +39,32 @@ struct SiteSnapshot {
 /// A site snapshot and dated meter totals have different time bases.
 struct SiteFlow: View {
   let data: DashboardData
+  let local: LocalFeeds
   let details: () -> Void
   let inspect: (Flow) -> Void
   @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
   var body: some View {
-    let site = SiteSnapshot(data.siteRows)
+    TimelineView(.periodic(from: .now, by: 5)) { tick in
+      scene(now: tick.date)
+    }
+  }
+
+  private func scene(now: Date) -> some View {
+    let live = local.site.flatMap { now.timeIntervalSince($0.date) < 30 ? $0 : nil }
+    let site = live ?? SiteSnapshot(data.siteRows)
+    let plug = now.timeIntervalSince(local.connectorTime) < 30 ? local.connector : nil
+    let estimated = local.settings.singlePhase ? plug?.estimatedWatts : nil
+    let cloud = local.settings.charger.isEmpty ? site?.charger : nil
+    let watts = estimated ?? cloud?.quantity.value
+    let stamp =
+      cloud.map { Date(timeIntervalSince1970: Double($0.startUTC)) } ?? local.connectorTime
     let total = data.total(data.interval(data.latest, period: .day))
-    VStack(spacing: 9) {
+    return VStack(spacing: 9) {
       CardHeader(title: "Power flow", icon: "bolt.house.fill", tint: Palette.mint, action: details)
       if let site {
         HStack {
-          Text(site.date.uk("d MMM · HH:mm:ss") + " UK")
+          Text((live == nil ? "Cloud · " : "Local · ") + site.date.uk("d MMM · HH:mm:ss") + " UK")
           Spacer()
           Text("\(site.date, style: .relative) ago")
         }.font(.caption).foregroundStyle(Palette.muted)
@@ -63,7 +77,9 @@ struct SiteFlow: View {
         HouseScene()
         TimelineView(.animation(minimumInterval: 1.0 / 20, paused: reduceMotion || site == nil)) {
           tick in
-          PowerPaths(site: site, now: tick.date, reduced: reduceMotion)
+          PowerPaths(
+            site: site, connected: plug?.connected == true, chargerWatts: watts, chargerTime: stamp,
+            now: tick.date, reduced: reduceMotion)
         }
       }.frame(maxWidth: .infinity, maxHeight: .infinity)
       if let site {
@@ -74,11 +90,14 @@ struct SiteFlow: View {
           metric(
             site.charge.map { String(format: "Bat. %.0f%%", $0) } ?? "Battery",
             site.watts("battery"), Palette.mint)
-          metric("Charger", site.charger?.quantity.value, .purple)
+          metric(estimated == nil ? "Charger" : "EV est.", watts, .purple)
           metric("Solar", site.watts("solar"), Palette.amber)
           metric("Home", site.watts("load"), .white)
         }
-        if let charger = site.charger {
+        if let plug {
+          Text(plug.connected ? "Car plugged in · local" : "Charger unplugged · local").font(
+            .caption)
+        } else if let charger = cloud {
           Text(
             "Charger sampled separately · "
               + Date(timeIntervalSince1970: Double(charger.startUTC)).uk("d MMM HH:mm")

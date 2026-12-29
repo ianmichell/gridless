@@ -3,6 +3,9 @@ import SwiftUI
 /// Signed flow on each branch of a shared bus. Dots track direction, not energy quantities.
 struct PowerPaths: View {
   let site: SiteSnapshot?
+  let connected: Bool
+  let chargerWatts: Double?
+  let chargerTime: Date
   let now: Date
   let reduced: Bool
 
@@ -61,6 +64,23 @@ struct PowerPaths: View {
         to: CGPoint(x: 317, y: 64), control1: CGPoint(x: 344, y: 148),
         control2: CGPoint(x: 345, y: 58))
       context.stroke(cable, with: .color(steel), lineWidth: 3)
+      if connected {
+        var lead = Path()
+        lead.move(to: CGPoint(x: 323, y: 85))
+        lead.addCurve(
+          to: CGPoint(x: 338, y: 109), control1: CGPoint(x: 314, y: 122),
+          control2: CGPoint(x: 327, y: 124))
+        context.stroke(lead, with: .color(violet), lineWidth: 3)
+        tile([335, 105, 346, 91, 373, 91, 386, 104], ice)
+        tile([341, 103, 349, 94, 360, 94, 360, 103], Palette.base)
+        tile([363, 94, 372, 94, 381, 103, 363, 103], Palette.base)
+        box(329, 103, 65, 15, 5, ice)
+        for x in [338, 375] {
+          box(CGFloat(x), 111, 12, 12, 6, Palette.base)
+          box(CGFloat(x + 3), 114, 6, 6, 3, steel)
+        }
+        box(330, 106, 4, 4, 1, violet)
+      }
       // Photovoltaic modules follow the roof pitch.
       for column in 0..<4 {
         for row in 0..<3 {
@@ -104,8 +124,8 @@ struct PowerPaths: View {
         CGPoint(x: 205, y: 123), bus, site?.watts("battery"), Palette.mint,
         site?.date)
       branch(
-        bus, CGPoint(x: 295, y: 128), site?.charger?.quantity.value, violet,
-        site?.charger.map { Date(timeIntervalSince1970: Double($0.startUTC)) })
+        bus, CGPoint(x: 295, y: 128), chargerWatts, violet,
+        chargerTime)
       branch(
         CGPoint(x: 466, y: 57), CGPoint(x: 362, y: 57), site?.watts("solar"), Palette.amber,
         site?.date)

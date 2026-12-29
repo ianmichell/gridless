@@ -164,3 +164,11 @@ complete and consistently sampled. Prioritise consumption trends over automation
 - Keep any future vehicle telemetry separately authorised and read-only. Do not
   wake parked vehicles. Use synthetic fixtures for connected idle, charging,
   disconnected and stale data.
+
+### Local telemetry progress
+
+- Implemented optional transient Powerwall aggregate and Gen 3 connector readers,
+  dispatcher pacing, expiry and a plug-driven car graphic. Offline fixtures cover
+  parsing and sign conventions. Authenticated hardware validation remains open.
+- Next, compare local snapshots against the vendor app and check recovery after
+  sleep before enabling any persistent aggregation or predictive features.

@@ -59,7 +59,9 @@ struct Overview: View {
     Group {
       switch item {
       case .site:
-        SiteFlow(data: data, details: { go(.devices) }) { inspect(data.latest, $0) }
+        SiteFlow(data: data, local: model.localFeeds, details: { go(.devices) }) {
+          inspect(data.latest, $0)
+        }
       case .climate:
         ClimateCard(rows: data.temperatures) { go(.heating) }
       case .usage:

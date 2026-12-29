@@ -6,6 +6,7 @@ import WeatherPlugin
 /// A shared read model for the dashboard and its menu bar companion.
 @MainActor @Observable
 final class LedgerModel {
+  let localFeeds = LocalFeeds()
   private(set) var data: DashboardData?
   var message: String?
   var busy = false

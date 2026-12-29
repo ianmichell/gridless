@@ -104,6 +104,7 @@ struct Dashboard: View {
                   page = .electricity
                 }, customise: { customising = true })
             case .devices:
+              LocalFeedSettings(feeds: model.localFeeds)
               SiteCard(data: data, model: model).panel()
               SiteHistory(data: data, model: model)
               DeviceList(data: data, go: { page = $0 })
