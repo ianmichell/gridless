@@ -86,7 +86,9 @@ struct SiteHistory: View {
         .font(.caption).foregroundStyle(message == nil ? Palette.muted : Palette.amber)
       }.padding(18).panel()
     }
-    if let day = data.siteDays.first(where: { $0.id == selected }) ?? data.siteDays.first {
+    if let day = data.siteDays.first(where: { $0.id == selected })
+      ?? data.siteDays.first(where: { $0.date < data.calendar.startOfDay(for: Date()) })
+    {
       let meter = data.total(data.interval(day.date, period: .day)).incoming
       VStack(alignment: .leading, spacing: 18) {
         HStack {

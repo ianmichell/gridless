@@ -32,6 +32,7 @@ struct SiteCard: View {
         Label("Site power", systemImage: "bolt.house.fill").font(.headline).foregroundStyle(
           Palette.mint)
         Spacer()
+        Button("Read today") { Task { await sample(today: true) } }.disabled(sampling)
         Button("Read charger") { Task { await sample(charger: true) } }.disabled(sampling)
         Button(sampling ? "Reading…" : "Read site") { Task { await sample() } }.disabled(sampling)
       }
@@ -53,6 +54,9 @@ struct SiteCard: View {
         Text("Manual").tag(0)
         ForEach([15, 30, 60], id: \.self) { Text("Every \($0) minutes").tag($0) }
       }
+      Toggle("Use one scheduled read every two hours for today’s total", isOn: $model.intraday)
+        .disabled(model.siteMinutes == 0)
+        .help("Replaces a site snapshot without increasing the request budget.")
       if let status = model.siteStatus {
         Text(status).font(.caption).foregroundStyle(Palette.amber)
       }
@@ -63,13 +67,17 @@ struct SiteCard: View {
     }.padding(18).frame(maxWidth: .infinity, alignment: .leading)
   }
 
-  private func sample(charger: Bool = false) async {
+  private func sample(charger: Bool = false, today: Bool = false) async {
     guard !sampling else { return }
     sampling = true
     defer { sampling = false }
     message = nil
     do {
-      try await HomeFeeds.sampleSite(charger: charger)
+      if today {
+        try await model.readToday()
+      } else {
+        try await HomeFeeds.sampleSite(charger: charger)
+      }
       await model.reload()
     } catch is MonthlyAllowance.Exhausted {
       message = "Monthly site read limit reached. No request sent."

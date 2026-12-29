@@ -24,12 +24,28 @@ extension Tesla: PullPlugin {
     return Int64(interval.start.timeIntervalSince1970)..<Int64(interval.end.timeIntervalSince1970)
   }
 
+  /// Only finished five-minute buckets, leaving one extra bucket for publication lag.
+  public static func today(now: Date = Date()) throws -> Range<Int64> {
+    guard let zone = TimeZone(identifier: "Europe/London") else { throw ProviderError.invalidInput }
+    var calendar = Calendar(identifier: .gregorian)
+    calendar.timeZone = zone
+    let start = Int64(calendar.startOfDay(for: now).timeIntervalSince1970)
+    let end = Int64(now.timeIntervalSince1970) / 300 * 300 - 300
+    guard end > start else { throw ProviderError.invalidInput }
+    return start..<end
+  }
+
   public func pull(_ window: Range<Int64>) async throws -> [Observation] {
     let formatter = ISO8601DateFormatter()
     formatter.timeZone = TimeZone(identifier: "Europe/London")
     let start = Date(timeIntervalSince1970: Double(window.lowerBound))
     let label = String(formatter.string(from: start).prefix(10))
-    guard try Self.day(label) == window else { throw ProviderError.invalidInput }
+    if (try? Self.day(label)) != window {
+      let available = try Self.today()
+      guard window.lowerBound == available.lowerBound, window.upperBound <= available.upperBound,
+        !window.isEmpty, window.count.isMultiple(of: 300)
+      else { throw ProviderError.invalidInput }
+    }
     let end = Date(timeIntervalSince1970: Double(window.upperBound - 1))
     // Use UTC for the query to avoid '+' decoding as a space in summer offsets.
     formatter.timeZone = TimeZone(secondsFromGMT: 0)

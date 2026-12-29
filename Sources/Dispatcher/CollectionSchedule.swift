@@ -17,6 +17,13 @@ public struct CollectionSchedule: Sendable {
     hour = historyHour
   }
 
+  /// An optional intraday history slot replaces a snapshot. Delay the first
+  /// request until a half hour is available, even across a midnight restart.
+  public func needsIntraday(at now: Date, lastRead: Date?) -> Bool {
+    guard now.timeIntervalSince(calendar.startOfDay(for: now)) >= 1800 else { return false }
+    return lastRead.map { now.timeIntervalSince($0) >= 7200 } ?? true
+  }
+
   /// Persist the ending date only after a successful check, including an already complete week.
   public func work(at now: Date, lastChecked: Date?) -> Work {
     guard calendar.component(.hour, from: now) >= hour,

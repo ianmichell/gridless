@@ -27,6 +27,15 @@ final class LedgerModel {
   var batchStatus: String?
   var siteTask: Task<Void, Never>?
   var siteStatus: String?
+  var intraday = UserDefaults.standard.bool(forKey: "siteIntraday") {
+    didSet { UserDefaults.standard.set(intraday, forKey: "siteIntraday") }
+  }
+
+  func readToday() async throws {
+    try await HomeFeeds.today()
+    UserDefaults.standard.set(Date(), forKey: "siteLastIntraday")
+  }
+
   var siteMinutes = UserDefaults.standard.integer(forKey: "siteMinutes") {
     didSet {
       UserDefaults.standard.set(siteMinutes, forKey: "siteMinutes")

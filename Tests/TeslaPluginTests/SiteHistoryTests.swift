@@ -67,3 +67,14 @@ import Testing
   #expect(rows.map(\.startUTC) == [window.lowerBound, window.lowerBound + 600])
   #expect(rows.map(\.quantity) == [.energy(wh: 17.5, seconds: 300), .energy(wh: 0, seconds: 300)])
 }
+
+@Test func todayExcludesUnfinishedAndRecentlyClosedBucketsAcrossClockChange() throws {
+  let now = try #require(ISO8601DateFormatter().date(from: "2025-10-26T01:13:59Z"))
+  let day = try Tesla.day("2025-10-26")
+  let window = try Tesla.today(now: now)
+  #expect(window.lowerBound == day.lowerBound)
+  #expect(window.count == 7500)
+  #expect(throws: ProviderError.invalidInput) {
+    try Tesla.today(now: Date(timeIntervalSince1970: Double(day.lowerBound + 599)))
+  }
+}

@@ -260,3 +260,14 @@ func manualThrottlingPersistsWithoutRetrying(_ hint: String) async throws {
     }
   }
 }
+
+@Test func intradaySlotWaitsForDataAndRespectsThePriorRead() throws {
+  var calendar = Calendar(identifier: .gregorian)
+  calendar.timeZone = try #require(TimeZone(identifier: "Europe/London"))
+  let start = try #require(ISO8601DateFormatter().date(from: "2026-06-01T23:00:00Z"))
+  let schedule = try CollectionSchedule(calendar: calendar, historyHour: 4)
+  #expect(!schedule.needsIntraday(at: start.addingTimeInterval(1799), lastRead: nil))
+  #expect(schedule.needsIntraday(at: start.addingTimeInterval(1800), lastRead: nil))
+  #expect(!schedule.needsIntraday(at: start.addingTimeInterval(7199), lastRead: start))
+  #expect(schedule.needsIntraday(at: start.addingTimeInterval(7200), lastRead: start))
+}

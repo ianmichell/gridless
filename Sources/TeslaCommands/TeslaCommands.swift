@@ -11,7 +11,7 @@ import TeslaPlugin
 public enum TeslaCommands: CommandPlugin {
   public static let provider: any Plugin.Type = Tesla.self
   public static let commands = [
-    "equipment": "", "setup": "", "check": "", "sample": "",
+    "today": "", "equipment": "", "setup": "", "check": "", "sample": "",
     "history": "YYYY-MM-DD [--next-missing|--if-missing]",
     "budget": "[monthly-attempts]",
   ]
@@ -27,7 +27,8 @@ public enum TeslaCommands: CommandPlugin {
   public static func run(_ args: [String], context: CommandContext) async throws {
     let scan = args.count == 3 && args.last == "--next-missing"
     let missing = args.count == 3 && args.last == "--if-missing"
-    let history = (args.count == 2 || scan || missing) && args.first == "history"
+    let today = args == ["today"]
+    let history = today || (args.count == 2 || scan || missing) && args.first == "history"
     let budget = args.first == "budget" && (1...2).contains(args.count)
     guard
       args == ["equipment"] || args == ["check"] || budget || history || args == ["setup"]
@@ -87,7 +88,7 @@ public enum TeslaCommands: CommandPlugin {
       return
     }
     if history {
-      let end = try Tesla.day(args[1])
+      let end = try today ? Tesla.today() : Tesla.day(args[1])
       let window: Range<Int64>
       if scan {
         let week = try GridWeek(endingOn: GridWeek.anchor(args[1]))

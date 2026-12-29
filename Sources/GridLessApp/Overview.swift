@@ -44,7 +44,7 @@ struct Overview: View {
       ForEach(Array(stride(from: 0, to: active.count, by: 2)), id: \.self) { index in
         let pair = index + 1 < active.count
         let cardHeight: CGFloat =
-          active[index] == .site ? 435 + extra : index == 0 ? 355 + extra : 293 + extra
+          active[index] == .site ? 461 + extra : index == 0 ? 355 + extra : 293 + extra
         GeometryReader { geo in
           HStack(spacing: 16) {
             card(active[index]).frame(width: pair ? (geo.size.width - 16) * 0.57 : geo.size.width)

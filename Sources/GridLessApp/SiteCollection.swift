@@ -73,8 +73,13 @@ extension LedgerModel {
     do {
       switch work {
       case .snapshot:
-        try await CollectionSchedule.drain([Date()]) { _ in
-          try await HomeFeeds.sampleSite()
+        let last = defaults.object(forKey: "siteLastIntraday") as? Date
+        if intraday && schedule.needsIntraday(at: Date(), lastRead: last) {
+          try await readToday()
+        } else {
+          try await CollectionSchedule.drain([Date()]) { _ in
+            try await HomeFeeds.sampleSite()
+          }
         }
       case .history(let end):
         try await HomeFeeds.siteHistory(day: end, nextMissing: true)

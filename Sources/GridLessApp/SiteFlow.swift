@@ -87,6 +87,10 @@ struct SiteFlow: View {
     let watts = estimated ?? cloud?.quantity.value
     let stamp =
       cloud.map { Date(timeIntervalSince1970: Double($0.startUTC)) } ?? local.connectorTime
+    let days = data.siteDays.filter { $0.date == data.calendar.startOfDay(for: now) }
+    let today =
+      days.count == 1
+      ? days.first.flatMap { DayCost(day: $0, now: now, tariffs: data.tariffs) } : nil
     let total = data.total(data.interval(data.latest, period: .day))
     return VStack(spacing: 9) {
       CardHeader(title: "Power flow", icon: "bolt.house.fill", tint: Palette.mint, action: details)
@@ -146,6 +150,14 @@ struct SiteFlow: View {
             "At the sampled grid power and published VAT-inclusive rates. Range covers possible bands. Excludes standing charges and rewards."
           )
       }
+      Text(
+        today.map { "Today · " + $0.label }
+          ?? "Today · use Read today in Devices for interval totals"
+      )
+      .font(.callout.monospacedDigit()).lineLimit(1).minimumScaleFactor(0.75)
+      .help(
+        "Estimated site import cost from midnight through consecutive completed intervals. Excludes standing charges, export credits and rewards."
+      )
       Divider()
       HStack {
         Text(data.latest.uk("d MMM")).foregroundStyle(Palette.muted)

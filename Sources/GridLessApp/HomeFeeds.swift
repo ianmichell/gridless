@@ -4,6 +4,7 @@ import Foundation
 import GridLessCore
 import GridLessStorage
 import OctopusCommands
+import PluginAPI
 import TeslaCommands
 import WeatherPlugin
 
@@ -14,7 +15,14 @@ enum HomeFeeds {
   }
   static var database: URL { directory.appendingPathComponent("GridLess.sqlite") }
 
+  static func householdRates(for provider: String) -> (any HouseholdRates.Type)? {
+    let plugin = OctopusCommands.provider
+    return plugin.discriminator == provider ? plugin as? any HouseholdRates.Type : nil
+  }
+
   static let siteProvider = TeslaCommands.provider.discriminator
+
+  static func today() async throws { try await runSite(["today"]) }
 
   static func sampleSite(charger: Bool = false) async throws {
     try await runSite(["sample", charger ? "charger" : "live"])
