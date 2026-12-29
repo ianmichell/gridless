@@ -56,6 +56,14 @@ package struct Comparison: Sendable {
   }
   package let scores: [Score]
   package let actual: Double
+  package let recent: [Double]
+  package let previous: [Double]
+  package var recentMean: Double { recent.reduce(0, +) / Double(recent.count) }
+  package var previousMean: Double { previous.reduce(0, +) / Double(previous.count) }
+  package var percentChange: Double? {
+    guard previousMean > 0 else { return nil }
+    return (recentMean - previousMean) / previousMean * 100
+  }
   package static let days = 84
 
   /// Refit on eight weeks before each of 28 held-out days. Never bridge a gap.
@@ -65,6 +73,8 @@ package struct Comparison: Sendable {
       let last = values.last
     else { return nil }
     actual = last
+    recent = Array(values.suffix(28))
+    previous = Array(values.dropLast(28).suffix(28))
     let models: [any DailyLoadModel.Type] = [LastWeek.self, WeekdayMedian.self, LagRegression.self]
     scores = models.map { model in
       var error = 0.0

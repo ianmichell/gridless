@@ -22,3 +22,15 @@ import Testing
   #expect(fit.meanAbsoluteError < lag.meanAbsoluteError)
   #expect(fit.lastPrediction > 100)
 }
+
+@Test func trendComparesAdjacentFourWeekMeansAndHandlesZero() throws {
+  let previous = Array(repeating: 20.0, count: 28)
+  let recent = Array(repeating: 15.0, count: 28)
+  let earlier = Array(repeating: 0.0, count: 28)
+  let trend = try #require(Comparison(dailyKWh: earlier + previous + recent))
+  #expect(trend.previousMean == 20)
+  #expect(trend.recentMean == 15)
+  #expect(trend.percentChange == -25)
+  let zero = try #require(Comparison(dailyKWh: previous + earlier + recent))
+  #expect(zero.percentChange == nil)
+}

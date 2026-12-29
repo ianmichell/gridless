@@ -7,6 +7,9 @@ on the latest fully measured household day. Each day must have complete incoming
 energy from grid, battery and solar. A missing channel or gap suppresses the
 comparison. Calendar days may contain 23, 24 or 25 hours.
 
+The trend compares the latest 28 days with the preceding 28, aligned by weekday.
+A zero comparison mean leaves the percentage change undefined.
+
 The local LoadInsights target fits on a rolling 56-day window and evaluates each
 of the following 28 days in time order. A test day can enter the training window
 only after it has been scored. The three models are a seven-day lag, the median

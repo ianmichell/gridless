@@ -57,6 +57,7 @@ struct Insights: View {
           source("Solar", day.kWh("load-from-solar", .inbound))
         }
       }.padding(20).frame(maxWidth: .infinity, alignment: .leading).panel()
+      ConsumptionTrend(comparison: result, end: day.date, calendar: data.calendar)
       VStack(alignment: .leading, spacing: 16) {
         Text("How close were the estimates?").font(.headline)
         Text(
